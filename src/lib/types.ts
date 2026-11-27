@@ -1,0 +1,120 @@
+export type AccentId = "en-US" | "en-GB" | "en-AU" | "en-CA";
+
+export type VoiceGender = "female" | "male";
+
+export interface Voice {
+  /** Tên voice của Azure, ví dụ "en-US-JennyNeural" */
+  id: string;
+  name: string;
+  gender: VoiceGender;
+}
+
+export interface Sentence {
+  id: string;
+  text: string;
+  /** Chỉ có khi audio là file user tải lên: đoạn [startMs, endMs] của câu trong file */
+  startMs?: number;
+  endMs?: number;
+  /** Thời điểm từng từ, tính từ đầu câu (offsetMs) và vị trí trong câu (textOffset) */
+  words?: WordTiming[];
+}
+
+export type AudioSource = "tts" | "upload";
+
+export interface UploadedAudioInfo {
+  name: string;
+  durationMs: number;
+  /** Cách đã dùng để cắt câu */
+  method: "silence" | "whisper";
+}
+
+/** Thời điểm đọc của một từ trong audio mẫu (lấy từ Azure word boundary). */
+export interface WordTiming {
+  text: string;
+  offsetMs: number;
+  durationMs: number;
+  /** Vị trí ký tự của từ trong câu gốc */
+  textOffset: number;
+  length: number;
+}
+
+export interface TtsResponse {
+  audioBase64: string;
+  mimeType: string;
+  durationMs: number;
+  words: WordTiming[];
+}
+
+export interface PhonemeScore {
+  phoneme: string;
+  score: number;
+}
+
+/** Các loại lỗi Azure Pronunciation Assessment trả về cho từng từ. */
+export type WordErrorType =
+  | "None"
+  | "Mispronunciation"
+  | "Omission"
+  | "Insertion"
+  | "UnexpectedBreak"
+  | "MissingBreak"
+  | "Monotone";
+
+export interface WordScore {
+  word: string;
+  accuracy: number;
+  errorType: WordErrorType;
+  phonemes: PhonemeScore[];
+}
+
+export interface ScoreBreakdown {
+  /** Điểm tổng của câu (PronScore của Azure) */
+  pronunciation: number;
+  accuracy: number;
+  fluency: number;
+  completeness: number;
+  /** null khi giọng đọc không hỗ trợ chấm ngữ điệu */
+  prosody: number | null;
+}
+
+export interface AssessmentResult {
+  scores: ScoreBreakdown;
+  words: WordScore[];
+  recognizedText: string;
+  /** Bảng ký hiệu âm Azure dùng: IPA hoặc SAPI */
+  phonemeAlphabet: "IPA" | "SAPI";
+  assessedAt: string;
+}
+
+export interface SentenceProgress {
+  attempts: number;
+  best: AssessmentResult | null;
+  latest: AssessmentResult | null;
+}
+
+export type FeedbackSource = "openai" | "claude" | "rules";
+
+export interface SessionFeedback {
+  overview: string;
+  tip: string;
+  /** Ai viết nhận xét. Bài cũ không có trường này: là Claude. "rules": tự sinh khi chưa cấu hình AI */
+  source?: FeedbackSource;
+}
+
+export interface PracticeSession {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+  passage: string;
+  accent: AccentId;
+  /** Với bài tải file: giọng Azure dùng khi bấm nghe phát âm một từ ở màn tổng kết */
+  voiceId: string;
+  /** Bài cũ trước khi có tính năng tải file không có trường này: coi như "tts" */
+  audioSource?: AudioSource;
+  upload?: UploadedAudioInfo | null;
+  sentences: Sentence[];
+  progress: Record<string, SentenceProgress>;
+  currentIndex: number;
+  feedback: SessionFeedback | null;
+}

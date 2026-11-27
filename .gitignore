@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+!.env.example
+
+# build của learn-app (npm run build:learn)
+/public/learn/
+/learn-app/dist/
+/learn-app/tests/__pycache__/

@@ -1,0 +1,7 @@
+# Không upload lên Vercel
+.env.local
+.env*.local
+node_modules
+.next
+learn-app/dist
+learn-app/tests
