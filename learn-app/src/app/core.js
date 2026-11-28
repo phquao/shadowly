@@ -230,6 +230,61 @@
   /* Bản ghi trong phiên — không lưu bền (PRD: không lưu audio vào localStorage). */
   E.recordings = new Map();
 
+  /* Phát lại bản ghi của người học, khuếch đại về mức to chuẩn (mic laptop thường thu nhỏ). */
+  const PLAY_PEAK = 0.9, PLAY_MAX_GAIN = 10;
+  let playCtx = null, playing = null;
+  const decoded = new WeakMap();
+  async function ctxReady() {
+    playCtx ||= new AudioContext();
+    if (playCtx.state === "suspended") await playCtx.resume();
+    return playCtx;
+  }
+  /** Giải mã bản ghi (có cache) và tính hệ số khuếch đại đưa đỉnh về PLAY_PEAK. */
+  async function analyse(rec) {
+    const blob = rec.blob || (await (await fetch(rec.url)).blob());
+    let d = decoded.get(rec);
+    if (!d) {
+      const buf = await (await ctxReady()).decodeAudioData(await blob.arrayBuffer());
+      let peak = 0;
+      for (let c = 0; c < buf.numberOfChannels; c++) { const x = buf.getChannelData(c); for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > peak) peak = a; } }
+      d = { buf, gain: peak > 0 ? Math.min(PLAY_MAX_GAIN, Math.max(1, PLAY_PEAK / peak)) : 1 };
+      decoded.set(rec, d);
+    }
+    return d;
+  }
+  /**
+   * Gắn khuếch đại vào thẻ <audio controls> (giữ nguyên thanh phát của trình duyệt).
+   * rec: { url, blob? }. Trả lại chính thẻ audio.
+   */
+  E.boostAudio = function (el, rec) {
+    el.addEventListener("play", async () => {
+      E.speech.stop();
+      if (playing) { try { playing.stop(); } catch (_) { /* đã dừng */ } playing = null; }
+      try {
+        const ctx = await ctxReady();
+        if (!el._gain) { const g = ctx.createGain(); ctx.createMediaElementSource(el).connect(g).connect(ctx.destination); el._gain = g; }
+        el._gain.gain.value = (await analyse(rec)).gain;
+      } catch (_) { /* Web Audio lỗi: thẻ audio vẫn phát ở âm lượng gốc */ }
+    });
+    return el;
+  };
+  E.playRecording = async function (rec) {
+    E.speech.stop();
+    if (playing) { try { playing.stop(); } catch (_) { /* đã dừng */ } playing = null; }
+    try {
+      const playCtx = await ctxReady();
+      const d = await analyse(rec);
+      const src = playCtx.createBufferSource(); const g = playCtx.createGain();
+      src.buffer = d.buf; g.gain.value = d.gain;
+      src.connect(g).connect(playCtx.destination);
+      src.onended = () => { if (playing === src) playing = null; };
+      playing = src; src.start();
+    } catch (e) {
+      // Web Audio lỗi → phát thẳng bằng thẻ audio (âm lượng gốc).
+      new Audio(rec.url).play().catch((err) => E.ui.toast("Không phát được bản ghi: " + err.message, "error"));
+    }
+  };
+
   /* ───────── Shadowly ───────── */
   E.shadowly = {
     url(text) { const base = (state.settings.shadowlyUrl || "").replace(/\/+$/, ""); return `${base}/?passage=${encodeURIComponent(text)}&accent=en-US`; },

@@ -146,7 +146,7 @@
       } else if (sc) info.appendChild(h("span", { class: "idle", style: { color: "#1f7a4d" } }, "Đã luyện"));
       else info.appendChild(h("span", { class: "idle" }, "Chưa luyện"));
       const rec = E.recordings.get(recKey);
-      if (rec && !st.recording && !st.scoring) info.appendChild(h("button", { type: "button", class: "btn btn-ghost btn-sm", style: { alignSelf: "flex-start", padding: 0 }, onclick: () => new Audio(rec.url).play() }, icon("play", 12), "Nghe lại giọng bạn"));
+      if (rec && !st.recording && !st.scoring) info.appendChild(h("button", { type: "button", class: "btn btn-ghost btn-sm", style: { alignSelf: "flex-start", padding: 0 }, onclick: () => E.playRecording(rec) }, icon("play", 12), "Nghe lại giọng bạn"));
       pronCell.replaceChildren(h("div", { class: "pron" }, mic, info));
     };
     const paintEx = (st = {}) => {
@@ -161,7 +161,7 @@
         h("div", { class: "ex-t" }, h("span", { lang: "en" }, v.ex.en), v.ex.vi ? h("span", { class: "small", style: { color: "#46557a" } }, vi(v.ex.vi)) : null,
           h("div", { class: "ex-read" }, readBtn,
             st.scoring ? h("span", { class: "small assess-loading", role: "status" }, "Đang chấm…") : sc && sc.score != null ? stars(sc.score, true) : null,
-            rec && !st.recording && !st.scoring ? h("button", { type: "button", class: "icon-btn sm", "aria-label": "Nghe lại giọng bạn đọc câu", onclick: () => new Audio(rec.url).play() }, icon("play", 12)) : null))));
+            rec && !st.recording && !st.scoring ? h("button", { type: "button", class: "icon-btn sm", "aria-label": "Nghe lại giọng bạn đọc câu", onclick: () => E.playRecording(rec) }, icon("play", 12)) : null))));
     };
     const tags = [];
     if (custom) tags.push(h("span", { class: "src-tag" + (v.source === "ai" ? " ai" : "") }, v.source === "ai" ? "AI gợi ý" : "Bạn thêm"));

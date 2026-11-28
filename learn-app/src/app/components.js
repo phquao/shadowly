@@ -20,7 +20,7 @@
       const rec = E.recordings.get(key);
       box.replaceChildren(
         h("button", { class: "icon-btn rec" + (ctl ? " recording" : ""), type: "button", "aria-label": ctl ? "Dừng ghi âm" : "Ghi âm giọng bạn", title: ctl ? "Dừng ghi âm" : "Ghi âm giọng bạn", onclick: toggle }, icon(ctl ? "stop" : "mic", 16)),
-        rec && !ctl ? h("audio", { controls: true, src: rec.url, class: "mini-audio", "aria-label": "Nghe lại bản ghi" }) : null,
+        rec && !ctl ? E.boostAudio(h("audio", { controls: true, src: rec.url, class: "mini-audio", "aria-label": "Nghe lại bản ghi" }), rec) : null,
         rec && !ctl ? h("button", { class: "icon-btn sm", type: "button", "aria-label": "Xoá bản ghi", title: "Xoá bản ghi", onclick: () => { URL.revokeObjectURL(rec.url); E.recordings.delete(key); paint(); } }, icon("trash", 14)) : null,
       );
     };
@@ -215,7 +215,7 @@
       const checks = (opts.checklist || DEFAULT_CHECK).map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", onchange: (e) => { entry.checklist = e.target.checked ? [...entry.checklist, c] : entry.checklist.filter((x) => x !== c); E.store.save(); } }), h("span", null, c)));
       resultArea.replaceChildren(h("div", { class: "result-card" },
         h("h4", null, `Lượt ${entry.attempt}`),
-        audio ? h("audio", { controls: true, src: audio.url, "aria-label": "Nghe lại câu trả lời" }) : h("p", { class: "small muted" }, "Không có bản ghi âm (micro chưa được cấp quyền hoặc không hỗ trợ)."),
+        audio ? E.boostAudio(h("audio", { controls: true, src: audio.url, "aria-label": "Nghe lại câu trả lời" }), audio) : h("p", { class: "small muted" }, "Không có bản ghi âm (micro chưa được cấp quyền hoặc không hỗ trợ)."),
         h("label", { class: "field" }, h("span", null, "Transcript"), ta), stats,
         h("p", { class: "small muted" }, E.backend && E.backend.ok ? "Câu trả lời tự do không có câu mẫu nên không chấm phát âm tự động. Để chấm phát âm: dùng “Luyện đọc & chấm phát âm” ở đáp án mẫu, hoặc nút Shadowly để chấm chính câu bạn vừa nói." : "App không chấm phát âm từ transcript. Muốn chấm phát âm, dùng Shadowly."),
         h("fieldset", { class: "checks" }, h("legend", null, "Tự đánh giá"), checks),
