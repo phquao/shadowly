@@ -313,18 +313,20 @@ body.hide-meaning .vmean:hover, body.hide-meaning tr:focus-within .vmean { filte
 .sug-list li:first-child { border-top: 0; }
 
 /* ── Grammar 3 cột ── */
-.gt-grid { display: grid; grid-template-columns: 22fr 40fr 38fr; gap: 20px; align-items: start; }
+.gt-grid { display: grid; grid-template-columns: 22fr 40fr 38fr; gap: 20px; align-items: stretch; }
 .gt-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.gt-col > .card { flex: 1 1 auto; }
+.prog-row { display: flex; align-items: center; gap: 10px; } .prog-row .bar { flex: 1; } .prog-row > span { flex: none; }
 .gt-left { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .gt-left .sub { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; text-decoration: none; color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 700; border: 2px solid transparent; background: none; cursor: pointer; text-align: left; font-family: var(--font); width: 100%; }
 .gt-left .sub:hover { background: var(--surface-2); }
 .gt-left .sub[aria-current] { background: var(--butter); border-color: var(--ink); }
 .gt-left .dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--ink); background: var(--surface); display: grid; place-items: center; }
 .gt-left .dot.done { background: var(--mint-2); } .gt-left .dot.cur::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
-.gt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.gt-head .t { display: flex; gap: 16px; align-items: flex-start; }
-.gt-head .no { flex: none; width: 60px; height: 52px; border-radius: 14px; border: 2px solid var(--ink); background: var(--butter); display: grid; place-items: center; font: 800 26px var(--font-h); }
-.gt-head h2 { margin: 0; font-size: 26px; line-height: 32px; }
+.gt-mid { display: flex; flex-direction: column; gap: 16px; }
+.gt-head { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.gt-head h2 { margin: 0; font-size: 24px; line-height: 30px; }
+.gt-div { border-top: 2px dashed var(--grid); }
 .gtabs { display: flex; gap: 12px; flex-wrap: wrap; }
 .gtab { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 14px; background: var(--surface); font: 800 15px var(--font); color: var(--ink); cursor: pointer; }
 .gtab[aria-selected="true"] { background: var(--butter); box-shadow: var(--sh-sm); }
@@ -353,9 +355,10 @@ body.hide-meaning .vmean:hover, body.hide-meaning tr:focus-within .vmean { filte
 .practice-h .t strong { font: 800 22px/28px var(--font-h); }
 .qcard { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 2px solid var(--line-dash); border-radius: 18px; background: var(--surface); }
 .qcard .q { font-size: 16px; line-height: 24px; font-weight: 800; margin: 0; }
-.qcard .cnt { text-align: right; font-weight: 700; color: var(--ink-4); }
-.qbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.qbtns .btn { white-space: normal; text-align: center; line-height: 16px; }
+.qcard .cnt { font-weight: 700; color: var(--ink-4); }
+.qtop { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qhints { display: flex; gap: 8px; flex-wrap: wrap; }
+.qfoot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .hintbox { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px dashed var(--link); border-radius: 16px; background: var(--surface-2); }
 .hintbox .hh { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 13px; }
 .fb { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 2px solid var(--ink); border-radius: 18px; background: var(--cream); }
@@ -365,7 +368,7 @@ body.hide-meaning .vmean:hover, body.hide-meaning tr:focus-within .vmean { filte
 .fb .lab { font-size: 13px; font-weight: 800; color: var(--ink-4); }
 .fb .corr { display: flex; gap: 10px; align-items: center; padding: 10px 12px; background: var(--surface); border-radius: 12px; border: 2px solid var(--ink); font-weight: 700; }
 .crit-row { display: flex; gap: 8px; font-size: 13px; line-height: 20px; } .crit-row strong { margin-left: auto; white-space: nowrap; }
-.qnav { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.qnav { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .qnav strong { white-space: nowrap; }
 .more { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 12px; border-top: 2px dashed var(--grid); flex-wrap: wrap; }
 .result-big { display: flex; gap: 16px; align-items: center; padding: 16px; border: 2px solid var(--ink); border-radius: 18px; background: var(--butter); }
 .result-big .sc { display: flex; flex-direction: column; align-items: center; }

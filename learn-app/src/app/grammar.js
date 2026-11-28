@@ -34,7 +34,7 @@
       root.replaceChildren(
         h("div", { class: "gt-grid" },
           left(),
-          h("div", { class: "gt-col" }, center(g, doneN, items.length)),
+          h("div", { class: "gt-col" }, center(g)),
           h("div", { class: "gt-col" }, panel === "extra" ? extraPanel(g, items) : panel === "result" ? resultPanel(g, gs, items) : practice(g, gs, items, doneN))),
         h("footer", { class: "lesson-foot" },
           h("p", null, stepDone ? "Đã qua màn này. Các cấu trúc đã có trong lịch ôn." : `Qua màn để lưu tiến độ, đưa ${pats.length} cấu trúc vào lịch ôn và sang ${ctx.nextLabel || "bước tiếp"}.`),
@@ -50,8 +50,7 @@
       return h("aside", { class: "card gt-left", "aria-label": "Cấu trúc ngữ pháp trong ngày" },
         h("span", { class: "eyebrow" }, `Week ${l.week}`),
         h("strong", { class: "h", style: { fontSize: "20px", lineHeight: "26px" } }, `Day ${l.day}: ${l.title.en}`),
-        E.ui.progressBar(doneP, pats.length, "Số cấu trúc đã luyện xong"),
-        h("span", { class: "small faint strong", style: { textAlign: "right" } }, `Grammar · ${doneP} / ${pats.length} cấu trúc xong`),
+        h("div", { class: "prog-row" }, E.ui.progressBar(doneP, pats.length, "Số cấu trúc đã luyện xong"), h("span", { class: "small strong" }, `${doneP} / ${pats.length} cấu trúc`)),
         h("div", { class: "row nowrap", style: { gap: "10px", padding: "4px 2px" } }, h("span", { class: "icon-btn sm", style: { background: "#ffe59a", boxShadow: "none" }, "aria-hidden": "true" }, icon("bulb", 16)),
           h("span", { class: "stack", style: { gap: 0 } }, h("strong", null, "Grammar structures"), h("span", { class: "small faint strong" }, `${pats.length} cấu trúc ngữ pháp`))),
         h("div", { class: "stack subs", style: { gap: "2px" } }, pats.map((p, i) => {
@@ -65,15 +64,16 @@
     }
 
     /* ── Cột giữa ── */
-    function center(g, doneN, total) {
+    function center(g) {
       const tabs = [["theory", "Lý thuyết", "book"], ["ex", "Ví dụ", "play"], ["mis", "Lỗi thường gặp", "alert"]];
-      return [
+      return h("section", { class: "card gt-mid", "aria-label": "Cấu trúc đang học" },
         h("div", { class: "gt-head" },
-          h("div", { class: "t" }, h("span", { class: "no" }, String(gi + 1).padStart(2, "0")), h("div", null, h("h2", { class: "en" }, g.pattern), g.summaryVi ? h("p", { class: "muted strong", style: { margin: "2px 0 0" } }, g.summaryVi) : null)),
-          total ? h("span", { class: "chip", style: { minHeight: "40px", gap: "10px" } }, h("span", { class: "tag tag-butter" }, doneN === total ? "Xong" : "Đang học"), `${doneN} / ${total} câu`) : null),
+          h("span", { class: "eyebrow" }, String(gi + 1).padStart(2, "0")),
+          h("h2", { class: "en" }, g.pattern),
+          g.summaryVi ? h("p", { class: "muted strong small", style: { margin: 0 } }, g.summaryVi) : null),
         h("div", { class: "gtabs", role: "tablist", "aria-label": "Kiến thức ngữ pháp" }, tabs.map(([k, lb, ic]) => h("button", { type: "button", role: "tab", class: "gtab", "aria-selected": String(k === tab), onclick: () => { tab = k; paint(); } }, icon(ic, 16), lb))),
-        h("div", { class: "card stack", role: "tabpanel", style: { gap: "24px" } }, tab === "theory" ? theory(g) : tab === "ex" ? examples(g) : mistakes(g)),
-      ];
+        h("div", { class: "gt-div", "aria-hidden": "true" }),
+        h("div", { class: "stack", role: "tabpanel", style: { gap: "24px" } }, tab === "theory" ? theory(g) : tab === "ex" ? examples(g) : mistakes(g)));
     }
     const blk = (n, title, ...body) => h("section", { class: "blk" }, h("div", { class: "blk-h" }, h("span", { class: "num" }, String(n)), h("strong", null, title)), ...body);
     function theory(g) {
@@ -102,13 +102,12 @@
 
     /* ── Cột phải: bài tập ── */
     function practice(g, gs, items, doneN) {
-      const head = h("div", { class: "practice-h" }, h("div", { class: "t" }, h("span", { class: "icon-btn", style: { background: "#ffe59a", boxShadow: "none" }, "aria-hidden": "true" }, icon("pencil", 18)), h("strong", null, "Bài tập thực hành")), h("strong", null, `${doneN} / ${items.length} câu`));
+      const head = h("div", { class: "practice-h" }, h("div", { class: "t" }, h("span", { class: "icon-btn", style: { background: "#ffe59a", boxShadow: "none" }, "aria-hidden": "true" }, icon("pencil", 18)), h("strong", null, "Bài tập thực hành")));
       if (!items.length) return h("section", { class: "card practice" }, head, E.ui.empty("Cấu trúc này chưa có bài tập", E.aiReady() ? "Bấm Luyện thêm để AI tạo câu luyện." : "Nội dung bài tập sẽ được bổ sung.", E.aiReady() ? h("button", { class: "btn btn-sky", type: "button", onclick: () => { panel = "extra"; paint(); } }, icon("sparkle", 16), "Luyện thêm") : null));
       if (!gs.startedAt) { gs.startedAt = new Date().toISOString(); E.store.save(); }
       const it = items[qi];
       return h("section", { class: "card practice", "aria-label": "Bài tập" }, head,
-        h("span", { class: "small strong" }, "Dịch các câu sau sang tiếng Anh, sử dụng cấu trúc ", h("strong", { class: "en" }, g.pattern), "."),
-        E.ui.progressBar(doneN, items.length, "Tiến độ bài tập"),
+        h("div", { class: "prog-row" }, E.ui.progressBar(doneN, items.length, "Tiến độ bài tập"), h("span", { class: "small strong" }, `${doneN} / ${items.length} câu`)),
         qcard(g, gs, it, qi),
         h("div", { class: "qnav" },
           h("button", { type: "button", class: "btn", disabled: qi === 0, onclick: () => { qi--; paint(); } }, icon("back", 16), "Câu trước"),
@@ -123,7 +122,8 @@
       let val = gs.drafts[it.id] ?? att?.text ?? "";
       const cnt = h("span", { class: "small cnt" });
       const paintCnt = () => (cnt.textContent = `${val.length} / ${MAX} · đã lưu tự động`);
-      const ta = h("textarea", { class: "inp", rows: 3, lang: "en", maxlength: MAX, spellcheck: "false", value: val, placeholder: "Viết câu tiếng Anh của bạn…", "aria-label": `Câu trả lời câu ${i + 1}`, oninput: (e) => { val = e.target.value; gs.drafts[it.id] = val; paintCnt(); E.store.save(); } });
+      const askId = `gq-ask-${it.id}`;
+      const ta = h("textarea", { class: "inp", rows: 3, lang: "en", maxlength: MAX, spellcheck: "false", value: val, placeholder: "Viết câu tiếng Anh của bạn…", "aria-labelledby": askId, oninput: (e) => { val = e.target.value; gs.drafts[it.id] = val; paintCnt(); E.store.save(); } });
       paintCnt();
       const hintArea = h("div", { class: "stack", style: { gap: "12px" } });
       const open = { words: false, struct: false };
@@ -136,10 +136,10 @@
           open.words ? box("Gợi ý từ vựng", "bulb", [h("div", { class: "chips" }, (it.hintWords.length ? it.hintWords : ["(chưa có gợi ý từ)"]).map((w) => h("span", { class: "chip en" }, w))), h("span", { class: "small faint strong" }, "Chỉ gợi ý từ, không phải đáp án hoàn chỉnh.")], "words") : null,
           open.struct ? box("Gợi ý cấu trúc", "book", h("strong", { class: "en" }, it.hintStructure), "struct") : null,
           gs.hints[it.id] ? h("span", { class: "small faint strong" }, `Đã dùng ${gs.hints[it.id]} gợi ý cho câu này · vẫn tính điểm`) : null].filter(Boolean));
-        btns.replaceChildren(hbtn("words", "Gợi ý từ vựng", "bulb"), hbtn("struct", "Gợi ý cấu trúc", "book"), checkBtn);
+        btns.replaceChildren(hbtn("words", "Gợi ý từ vựng", "bulb"), hbtn("struct", "Gợi ý cấu trúc", "book"));
       }
-      const checkBtn = h("button", { type: "button", class: "btn btn-sm btn-primary", onclick: () => check() }, icon("check", 14), "Kiểm tra");
-      const btns = h("div", { class: "qbtns" });
+      const checkBtn = h("button", { type: "button", class: "btn btn-mint", onclick: () => check() }, "Kiểm tra");
+      const btns = h("div", { class: "qhints" });
       async function check() {
         const text = val.trim(); if (!text) { toast("Hãy viết câu trả lời trước nhé.", "error"); ta.focus(); return; }
         if (E.aiReady()) {
@@ -184,10 +184,10 @@
       };
       const lvl = it.level ? ` · ${it.level}` : "";
       const card = h("div", { class: "qcard" },
-        h("span", { class: "chip", style: { alignSelf: "flex-start", background: "#dcecff" } }, `Câu ${i + 1}${lvl}`, it.extra ? " · luyện thêm" : ""),
-        h("p", { class: "q", lang: "vi" }, it.vi));
+        h("div", { class: "qtop" }, h("span", { class: "chip", style: { background: "#dcecff" } }, `Câu ${i + 1}${lvl}`, it.extra ? " · luyện thêm" : ""), att ? null : btns),
+        h("div", { class: "stack", style: { gap: "4px" } }, h("span", { id: askId, class: "small faint strong" }, "Hãy dịch câu này ra tiếng Anh"), h("p", { class: "q", lang: "vi" }, it.vi)));
       if (att) { card.append(feedback(att)); return card; }
-      card.append(ta, cnt, btns, hintArea, fbArea);
+      card.append(ta, h("div", { class: "qfoot" }, cnt, checkBtn), hintArea, fbArea);
       paintHints();
       return card;
     }
