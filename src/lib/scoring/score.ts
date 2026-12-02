@@ -1,11 +1,11 @@
-import { WEAK_SCORE_THRESHOLD } from "@/lib/config/practice";
+import { GOOD_SCORE_THRESHOLD, WEAK_SCORE_THRESHOLD } from "@/lib/config/practice";
 import { normalizeWord, tokenize } from "@/lib/text/sentences";
 import type { AssessmentResult, WordScore } from "@/lib/types";
 
 export type ScoreTone = "good" | "mid" | "bad";
 
 export function scoreTone(score: number): ScoreTone {
-  if (score >= 80) return "good";
+  if (score >= GOOD_SCORE_THRESHOLD) return "good";
   if (score >= WEAK_SCORE_THRESHOLD) return "mid";
   return "bad";
 }
@@ -23,7 +23,7 @@ export type WordStatus = "ok" | "unclear" | "wrong" | "omitted" | "unknown";
 export function wordStatus(word: WordScore): WordStatus {
   if (word.errorType === "Omission") return "omitted";
   if (word.errorType === "Mispronunciation" || word.accuracy < WEAK_SCORE_THRESHOLD) return "wrong";
-  if (word.accuracy < 80) return "unclear";
+  if (word.accuracy < GOOD_SCORE_THRESHOLD) return "unclear";
   return "ok";
 }
 
@@ -74,6 +74,6 @@ export function describeWordIssue(word: WordScore): string {
   if (weak.length > 0) {
     return `Âm ${weak.map((p) => `/${p.phoneme}/`).join(", ")} chưa chuẩn.`;
   }
-  if (word.accuracy < 80) return "Phát âm chưa thật rõ, thử đọc chậm và rõ hơn.";
+  if (word.accuracy < GOOD_SCORE_THRESHOLD) return "Phát âm chưa thật rõ, thử đọc chậm và rõ hơn.";
   return "Phát âm tốt.";
 }

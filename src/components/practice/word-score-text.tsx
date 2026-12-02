@@ -12,7 +12,7 @@ interface WordScoreTextProps {
 }
 
 const STATUS_CLASS: Record<WordStatus, string> = {
-  ok: "",
+  ok: "text-mint-800",
   unknown: "",
   unclear: "rounded-lg bg-butter-100 px-1.5 py-0.5 text-butter-800",
   wrong: "rounded-lg bg-peach-100 px-1.5 py-0.5 text-peach-900 underline decoration-wavy decoration-1 underline-offset-4",

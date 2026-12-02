@@ -14,7 +14,7 @@ import { Screen } from "@/components/ui/screen";
 import { Spinner } from "@/components/ui/spinner";
 import { requestFeedback } from "@/lib/api/client";
 import { getAccent } from "@/lib/config/accents";
-import { RETRY_THRESHOLD } from "@/lib/config/practice";
+import { GOOD_SCORE_THRESHOLD, RETRY_THRESHOLD } from "@/lib/config/practice";
 import { scoreHeadline } from "@/lib/scoring/score";
 import { summarizeSession, type SessionSummary } from "@/lib/scoring/summary";
 import type { PracticeSession } from "@/lib/types";
@@ -60,7 +60,7 @@ function buildFeedbackRequest(session: PracticeSession, summary: SessionSummary)
           text: sentence.text,
           score: best.scores.pronunciation,
           weakWords: best.words
-            .filter((w) => w.errorType !== "None" || w.accuracy < 80)
+            .filter((w) => w.errorType !== "None" || w.accuracy < GOOD_SCORE_THRESHOLD)
             .slice(0, 20)
             .map((w) => ({
               word: w.word,

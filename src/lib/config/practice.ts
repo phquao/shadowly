@@ -20,6 +20,8 @@ export const RETRY_THRESHOLD = 70;
 
 /** Từ/âm có điểm dưới ngưỡng này bị coi là phát âm sai */
 export const WEAK_SCORE_THRESHOLD = 60;
+/** Từ 70 điểm trở lên coi là đọc đúng → tô xanh (từng từ, vòng điểm, huy hiệu điểm). */
+export const GOOD_SCORE_THRESHOLD = 70;
 
 /** Đoạn văn dài hơn số câu này thì section "Toàn bộ đoạn văn" mặc định thu gọn */
 export const OVERVIEW_COLLAPSE_AFTER = 5;
