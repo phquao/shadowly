@@ -174,25 +174,30 @@ legend { font-size: 13px; font-weight: 800; color: var(--ink-2); padding: 0 4px;
 .crumb a:hover { text-decoration-color: var(--ink); }
 .crumb [aria-current] { font-weight: 800; background: var(--hl); padding: 2px 10px; border-radius: 99px; border: 2px solid var(--ink); }
 .crumb svg { color: var(--ink-4); }
-.lesson-top { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
-.lesson-top .who { display: flex; align-items: center; gap: 16px; }
-.lesson-top h1 { margin: 0; }
-.lesson-top .sub { margin: 0; font-weight: 700; color: var(--ink-2); }
 .pills { display: flex; gap: 12px; flex-wrap: wrap; }
-.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 14px; box-shadow: var(--sh-sm); background: var(--surface); font: 800 16px/20px var(--font-h); }
-.stepmap { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 8px 0; }
-.stepmap::before { content: ""; position: absolute; left: 8%; right: 8%; top: 36px; border-top: 3px dashed var(--dash); }
-.stepmap a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); text-align: center; }
-.stepmap .dotn { width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--ink); background: var(--surface); display: grid; place-items: center; font: 700 22px var(--font-h); }
-.stepmap .done .dotn { background: var(--mint); }
-.stepmap [aria-current] .dotn { background: var(--butter); box-shadow: var(--sh); }
-.stepmap .lbl { display: flex; flex-direction: column; }
-.stepmap .lbl b { font-weight: 800; font-size: 14px; line-height: 18px; }
-.stepmap .lbl small { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ink-3); }
-.stepmap a:hover .dotn { background: var(--surface-2); }
-.stepmap .done a:hover .dotn, .stepmap .done:hover .dotn { background: var(--mint); }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); border-radius: 14px; box-shadow: var(--sh-sm); background: var(--surface); font: 800 16px/20px var(--font-h); white-space: nowrap; }
 .lesson-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .lesson-foot p { margin: 0; font-weight: 600; color: var(--ink-2); max-width: 560px; }
+/* Header bài học gọn (mockup 4.2.1): hàng 1 nằm trên topbar, hàng 2 = logo + tiêu đề + chip bước */
+.top-slot { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
+.lesson-bar { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.lesson-bar .crumb ol { flex-wrap: nowrap; }
+.lesson-bar .crumb li { white-space: nowrap; }
+.lesson-bar .pills { margin-left: auto; flex-wrap: nowrap; }
+.lesson-bar .pill { min-height: 40px; font-size: 14px; padding: 0 14px; gap: 6px; }
+.lesson-bar .pill svg, .lt-foot .pill svg { width: 18px; height: 18px; }
+body.focus .top-title { display: none; }
+.lesson-top2 { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lesson-top2 .lt-logo { display: flex; flex: none; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 12px; }
+.lesson-top2 h1 { margin: 0; font-size: 22px; line-height: 28px; white-space: nowrap; margin-right: auto; }
+.lt-foot { display: none; }
+.stepchips { display: flex; gap: 8px; flex-wrap: wrap; }
+.stepchips a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 99px; background: var(--surface); color: var(--ink); font: 800 13px/16px var(--font); text-decoration: none; white-space: nowrap; }
+.stepchips a:hover { background: var(--surface-2); }
+.stepchips .n { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px solid var(--ink); display: grid; place-items: center; font-size: 11px; background: var(--surface); }
+.stepchips .done .n { background: var(--mint); }
+.stepchips [aria-current] { background: var(--butter); box-shadow: var(--sh-sm); }
+.stepchips [aria-current]:hover { background: var(--butter); }
 .lesson-nav { margin-top: 4px; }
 .bubble { margin: 0; padding: 8px 16px; background: var(--surface); border: 2px solid var(--ink); border-radius: 16px 16px 16px 4px; font-weight: 700; }
 
@@ -440,6 +445,9 @@ body.focus.nav-open .side { transform: none; }
 body.focus.nav-open .scrim { display: block; position: fixed; inset: 0; background: rgb(35 50 77 / .35); z-index: 50; }
 body.focus .icon-btn.menu-btn { display: inline-grid; }
 body.focus .topbar { justify-content: space-between; }
+/* Nút "VI: hiện" chỉ có ở màn bài học (mockup 4.2.1); trang khác ẩn/hiện tiếng Việt bằng phím V hoặc Settings. */
+body:not(.focus) #vi-toggle { display: none; }
+@media (min-width: 961px) { body:not(.focus) .topbar { display: none; } }
 
 /* ── Responsive ── */
 @media (max-width: 1180px) {
@@ -462,17 +470,24 @@ body.focus .topbar { justify-content: space-between; }
 }
 @media (max-width: 760px) {
   .gt-grid { grid-template-columns: 1fr; }
-  .stepmap { grid-template-columns: repeat(6, minmax(44px, 1fr)); }
-  .stepmap .lbl { display: none; }
-  .stepmap .dotn { width: 44px; height: 44px; font-size: 18px; }
-  .stepmap::before { top: 30px; }
-  .stepmap-cur { display: block !important; text-align: center; margin: -8px 0 0; font-weight: 800; }
+  /* Header bài học — mobile (theo 4.3): ngày/sao xuống hàng 2, chip bước thu thành chấm, bước hiện tại giữ chữ */
+  .lesson-bar .pills { display: none; }
+  .lt-foot { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; }
+  .lt-foot .pills { gap: 8px; flex-wrap: nowrap; }
+  .lt-foot .pill { min-height: 32px; padding: 0 10px; font-size: 13px; box-shadow: none; }
+  .lesson-top2 h1 { white-space: normal; font-size: 20px; line-height: 26px; flex: 1 1 0; min-width: 0; }
+  .stepchips { width: 100%; flex-wrap: nowrap; gap: 6px; }
+  .stepchips a:not([aria-current]) { width: 44px; min-height: 44px; padding: 0; justify-content: center; border: 0; background: none; }
+  .stepchips a:not([aria-current]) .cl { display: none; }
+  .stepchips .n { width: 30px; height: 30px; font-size: 13px; }
+  .stepchips [aria-current] { min-height: 44px; }
+  .lt-foot .stepmap-cur { display: block; flex: 1 1 0; min-width: 0; margin: 0; font-weight: 800; font-size: 14px; line-height: 20px; }
   .vtable-wrap { border-radius: 20px; }
 }
 @media (max-width: 720px) {
   .grid-2, .vocab-grid, .day-list, .guide, .cs-fields { grid-template-columns: 1fr; }
   .week-row { grid-template-columns: 44px minmax(0, 1fr); } .week-row .bar { grid-column: 2; } .week-row .wk-act { grid-column: 1 / -1; } .week-row .wk-act .btn { width: 100%; }
-  h1 { font-size: 26px; line-height: 32px; } .lesson-top .bubbi { width: 56px; height: 52px; }
+  h1 { font-size: 26px; line-height: 32px; }
   .grades { grid-template-columns: repeat(2, 1fr); }
   input[type="search"] { min-width: 0; width: 100%; }
   .top-title { font-size: 14px; }

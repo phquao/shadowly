@@ -26,7 +26,7 @@ with sync_playwright() as p:
     rows.nth(0).get_by_role("link", name="Bắt đầu học").click(); pg.wait_for_timeout(400)
     check("#/lesson/d01/vocab" in pg.url, "Nút tuần mở Day 1 · Vocabulary")
     crumb = pg.locator(".crumb-full nav.crumb"); check(crumb.count() == 1 and "Home" in crumb.inner_text() and "Week 1 · Day 1" in crumb.inner_text(), "Breadcrumb Home › Week 1 · Day 1 › …")
-    check(pg.locator(".stepmap a").count() == 6, "Thanh 6 bước")
+    check(pg.locator(".stepchips a").count() == 6, "Thanh 6 bước")
     check(pg.locator(".vtable tbody tr").count() == 8, "Bảng từ vựng 8 dòng")
     pg.screenshot(path="/tmp/shots/vocab_nobackend.png", full_page=True)
     # Import không AI

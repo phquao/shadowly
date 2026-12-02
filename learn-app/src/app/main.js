@@ -22,7 +22,7 @@
       h("p", { class: "side-foot small" }, "Learn English through real design experience."));
     const viBtn = h("button", { id: "vi-toggle", class: "btn btn-sm", type: "button", title: "Ẩn/hiện tiếng Việt (phím V)", onclick: () => { E.store.state.settings.showVi = !E.store.state.settings.showVi; E.store.save(); E.applySettings(); } }, h("span", null, "VI"));
     const menuBtn = h("button", { class: "icon-btn menu-btn", type: "button", "aria-label": "Mở menu", onclick: () => document.body.classList.toggle("nav-open") }, icon("menu", 20));
-    const top = h("header", { class: "topbar" }, menuBtn, h("span", { class: "top-title" }, "English for Product Designers"), h("div", { class: "row nowrap" }, viBtn));
+    const top = h("header", { class: "topbar" }, menuBtn, h("span", { class: "top-title" }, "English for Product Designers"), h("div", { class: "top-slot", id: "top-slot" }), h("div", { class: "row nowrap" }, viBtn));
     document.body.replaceChildren(
       h("a", { class: "skip", href: "#main" }, "Bỏ qua tới nội dung"),
       h("div", { class: "layout" }, side, h("div", { class: "content" }, top, h("main", { id: "main", tabindex: "-1" }))),

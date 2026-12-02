@@ -28,7 +28,7 @@
   function flameIcon() { const s = icon("flame", 22); s.setAttribute("fill", "#ff7a59"); s.setAttribute("stroke-width", "1.8"); return s; }
   function starIcon() { const s = icon("starFill", 22); s.style.color = "#ffc83d"; s.setAttribute("stroke-width", "1.8"); return s; }
   E.pills = pills;
-  E.refreshPills = () => document.querySelectorAll(".lesson-top .pills, .page-head .pills").forEach((x) => x.replaceWith(pills()));
+  E.refreshPills = () => document.querySelectorAll(".lesson-bar .pills, .lt-foot .pills, .page-head .pills").forEach((x) => x.replaceWith(pills()));
   const weekLessons = (w) => E.schedule.filter((x) => Math.ceil(x[0] / 6) === w).map((x) => "d" + String(x[0]).padStart(2, "0"));
   /** Bước tiếp theo nên học trong buổi. */
   const nextStep = (l) => stepsOf(l).find((st) => !S().lessons[l.id]?.steps?.[st]) || stepsOf(l)[0];
@@ -228,19 +228,23 @@
     const ctx = { next: steps[idx + 1] || null, nextLabel: steps[idx + 1] ? meta[steps[idx + 1]][2] : null, goNext: () => E.go(steps[idx + 1] ? `#/lesson/${l.id}/${steps[idx + 1]}` : "#/") };
     const custom = cur === "vocab" && E.vocabStep ? E.vocabStep(l, ctx) : cur === "grammar" && E.grammarStep ? E.grammarStep(l, ctx) : null;
     return page(
-      h("div", { class: "crumb-full" }, crumb([["Home", "#/"], [`Week ${l.week} · Day ${l.day}: ${l.title.en}`, `#/lesson/${l.id}/${steps[0]}`], [meta[cur][0], null]])),
-      h("div", { class: "crumb-m" }, crumb([["Home", "#/"], [`Day ${l.day} · ${meta[cur][2]}`, null]])),
-      h("header", { class: "lesson-top" },
-        h("div", { class: "who" }, h("a", { href: "#/", "aria-label": "Về trang chủ", style: { display: "flex" } }, bubbi(72, 66)),
-          h("div", { class: "stack", style: { gap: "4px" } }, h("span", { class: "eyebrow" }, `Week ${l.week} · Day ${l.day}`), h("h1", null, l.title.en), h("p", { class: "sub" }, vi(l.title.vi)))),
+      // Hàng 1 (mockup 4.2.1): breadcrumb + chuỗi ngày/sao — được router chuyển lên thanh trên cùng (cạnh nút menu, VI).
+      h("div", { class: "lesson-bar", "data-topbar": "" },
+        h("div", { class: "crumb-full" }, crumb([["Home", "#/"], [`Week ${l.week} · Day ${l.day}: ${l.title.en}`, `#/lesson/${l.id}/${steps[0]}`], [meta[cur][0], null]])),
+        h("div", { class: "crumb-m" }, crumb([["Home", "#/"], [`Day ${l.day} · ${meta[cur][2]}`, null]])),
         pills()),
-      h("nav", { class: "stepmap", "aria-label": "Các bước buổi học", style: { gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` } }, steps.map((x, i) => {
-        const isDone = !!ls?.steps?.[x];
-        return h("a", { href: `#/lesson/${l.id}/${x}`, class: isDone ? "done" : "", "aria-current": x === cur ? "step" : null, "aria-label": `Bước ${i + 1}: ${meta[x][2]} (${meta[x][3]})${isDone ? " – đã xong" : ""}` },
-          h("span", { class: "dotn" }, isDone && x !== cur ? icon("check", 24) : String(i + 1)),
-          h("span", { class: "lbl" }, h("b", null, meta[x][2]), h("small", null, meta[x][3])));
-      })),
-      h("p", { class: "stepmap-cur" }, `Step ${idx + 1} · ${meta[cur][2]} `, h("span", { class: "small muted" }, meta[cur][3])),
+      // Hàng 2: logo Bubbi + tiêu đề + 6 bước dạng chip (VI ở tooltip).
+      h("header", { class: "lesson-top2" },
+        h("a", { href: "#/", class: "lt-logo", "aria-label": "Về trang chủ" }, bubbi(40, 36)),
+        h("h1", null, `Day ${l.day} · ${l.title.en}`),
+        h("nav", { class: "stepchips", "aria-label": "Các bước buổi học" }, steps.map((x, i) => {
+          const isDone = !!ls?.steps?.[x];
+          return h("a", { href: `#/lesson/${l.id}/${x}`, class: isDone ? "done" : "", title: meta[x][3], "aria-current": x === cur ? "step" : null, "aria-label": `Bước ${i + 1}: ${meta[x][2]} (${meta[x][3]})${isDone ? " – đã xong" : ""}` },
+            h("span", { class: "n" }, isDone && x !== cur ? icon("check", 12) : String(i + 1)),
+            h("span", { class: "cl" }, meta[x][2]));
+        })),
+        h("div", { class: "lt-foot" }, // chỉ hiện trên mobile
+          h("p", { class: "stepmap-cur" }, `Step ${idx + 1} / ${steps.length} · ${meta[cur][2]} `, h("span", { class: "small muted vi" }, meta[cur][3])), pills())),
       custom || h("section", { class: "step-body" }, h("h2", null, meta[cur][0]), renderStep[cur](l)),
       h("div", { class: "row between lesson-nav" },
         idx > 0 ? h("a", { class: "btn", href: `#/lesson/${l.id}/${steps[idx - 1]}` }, icon("back", 16), meta[steps[idx - 1]][2]) : (day > 1 ? h("a", { class: "btn btn-ghost", href: `#/lesson/d${String(day - 1).padStart(2, "0")}` }, icon("back", 16), `Day ${day - 1}`) : h("span")),

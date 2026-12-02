@@ -454,6 +454,8 @@
         try { node = r.render(m.groups || {}); }
         catch (err) { console.error(err); node = h("div", { class: "page" }, h("div", { class: "callout callout-error" }, h("strong", null, "Có lỗi khi mở trang này."), h("p", null, String(err.message || err)), h("a", { href: "#/", class: "btn" }, "Về Dashboard"))); }
         main.replaceChildren(node);
+        const slot = document.getElementById("top-slot"); // trang có [data-topbar] → đưa lên thanh trên cùng
+        if (slot) { const tb = node.querySelector && node.querySelector("[data-topbar]"); slot.replaceChildren(...(tb ? [tb] : [])); }
         document.body.classList.toggle("focus", path.startsWith("/lesson/")); // màn học: ẩn sidebar, mở bằng nút menu
         document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", path === a.getAttribute("href").slice(1) || !!(a.dataset.prefix && path.startsWith(a.dataset.prefix))));
         document.body.classList.remove("nav-open");
@@ -461,6 +463,7 @@
         return;
       }
     }
+    document.getElementById("top-slot")?.replaceChildren();
     main.replaceChildren(h("div", { class: "page" }, empty("Không tìm thấy trang", "Đường dẫn không tồn tại.", h("a", { href: "#/", class: "btn" }, "Về Dashboard"))));
   }
   window.addEventListener("hashchange", () => renderRoute(false));
