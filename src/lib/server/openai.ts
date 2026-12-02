@@ -29,6 +29,10 @@ export function toOpenAIAppError(error: unknown): AppError {
   if (error instanceof OpenAI.APIError && error.status === 402) {
     return new AppError("Tài khoản OpenAI (hoặc proxy) đã hết số dư. Nạp thêm credit rồi thử lại nhé.", 402);
   }
+  if (error instanceof OpenAI.APIError && error.status === 423) {
+    // Proxy (vd. vilao.ai) khoá model khi đổi giá, chờ chủ tài khoản bấm "Confirm new price".
+    return new AppError("Nhà cung cấp AI vừa đổi giá model và đang chờ bạn xác nhận: vào trang quản lý API key → Models → Confirm new price.", 423);
+  }
   if (error instanceof OpenAI.PermissionDeniedError) {
     return new AppError(`API key chưa được cấp quyền dùng model này. Nhà cung cấp báo: "${error.message}".`, 403);
   }
