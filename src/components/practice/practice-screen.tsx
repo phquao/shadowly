@@ -202,6 +202,7 @@ function PracticeStage(props: PracticeStageProps) {
         onRestart={player.restart}
         onCycleRate={props.onCycleRate}
         onRetry={sample.retry}
+        onSeek={player.seek}
       />
 
       {bestScore !== null && (

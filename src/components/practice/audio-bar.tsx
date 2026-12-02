@@ -1,3 +1,4 @@
+import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -12,6 +13,8 @@ interface AudioBarProps {
   onRestart: () => void;
   onCycleRate: () => void;
   onRetry: () => void;
+  /** Tua tới mốc ms (bấm hoặc kéo trên thanh tiến độ, phím ←/→). */
+  onSeek: (ms: number) => void;
 }
 
 function formatTime(ms: number) {
@@ -21,7 +24,7 @@ function formatTime(ms: number) {
 
 /** Thanh audio gọn cao 64px: play, tiến độ, thời gian, tốc độ, phát lại. */
 export function AudioBar(props: AudioBarProps) {
-  const { loading, error, playing, currentMs, durationMs, rate, onToggle, onRestart, onCycleRate, onRetry } = props;
+  const { loading, error, playing, currentMs, durationMs, rate, onToggle, onRestart, onCycleRate, onRetry, onSeek } = props;
 
   if (error) {
     return (
@@ -54,9 +57,7 @@ export function AudioBar(props: AudioBarProps) {
         />
       )}
 
-      <div className="flex h-1 flex-1 rounded-full bg-track" aria-hidden="true">
-        <div className="rounded-full bg-lavender-600" style={{ width: `${progress}%` }} />
-      </div>
+      <SeekBar progress={progress} currentMs={currentMs} durationMs={durationMs} disabled={loading || durationMs <= 0} onSeek={onSeek} />
 
       <span className="shrink-0 text-xs font-semibold text-ink-muted tabular-nums">
         {formatTime(currentMs)} / {formatTime(durationMs)}
@@ -72,6 +73,77 @@ export function AudioBar(props: AudioBarProps) {
       </button>
 
       <IconButton icon="replay" label="Phát lại từ đầu" size="sm" shape="circle" surface="canvas" onClick={onRestart} disabled={loading} />
+    </div>
+  );
+}
+
+interface SeekBarProps {
+  progress: number;
+  currentMs: number;
+  durationMs: number;
+  disabled: boolean;
+  onSeek: (ms: number) => void;
+}
+
+/** Thanh tiến độ tua được: bấm hoặc kéo để nhảy tới đoạn muốn nghe; phím ←/→ lùi/tới 1 giây. Vùng bấm cao 44px. */
+function SeekBar({ progress, currentMs, durationMs, disabled, onSeek }: SeekBarProps) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+
+  const msAt = (clientX: number) => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return 0;
+    return (Math.min(Math.max(clientX - rect.left, 0), rect.width) / rect.width) * durationMs;
+  };
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (disabled || event.button !== 0) return;
+    dragging.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    onSeek(msAt(event.clientX));
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragging.current) onSeek(msAt(event.clientX));
+  };
+  const stop = () => {
+    dragging.current = false;
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled) return;
+    const step = { ArrowLeft: -1000, ArrowDown: -1000, ArrowRight: 1000, ArrowUp: 1000 }[event.key];
+    if (step !== undefined) onSeek(currentMs + step);
+    else if (event.key === "Home") onSeek(0);
+    else if (event.key === "End") onSeek(durationMs);
+    else return;
+    event.preventDefault();
+  };
+
+  return (
+    <div
+      role="slider"
+      tabIndex={disabled ? -1 : 0}
+      aria-label="Tua audio mẫu"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(durationMs / 1000)}
+      aria-valuenow={Math.round(currentMs / 1000)}
+      aria-valuetext={`${formatTime(currentMs)} / ${formatTime(durationMs)}`}
+      aria-disabled={disabled || undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onKeyDown={onKeyDown}
+      className="group flex h-11 flex-1 cursor-pointer touch-none items-center rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-lavender-600 aria-disabled:cursor-default"
+    >
+      <div ref={trackRef} className="relative h-1.5 w-full rounded-full bg-track">
+        <div className="h-full rounded-full bg-lavender-600" style={{ width: `${progress}%` }} />
+        <span
+          aria-hidden="true"
+          className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-lavender-600 shadow-sm ring-2 ring-white transition-transform group-hover:scale-125 group-focus-visible:scale-125 group-aria-disabled:hidden"
+          style={{ left: `${progress}%` }}
+        />
+      </div>
     </div>
   );
 }

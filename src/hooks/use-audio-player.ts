@@ -109,6 +109,17 @@ export function useAudioPlayer(src: string | null, playbackRate = 1, segment: Au
     audio.play().catch(() => undefined);
   }, [seekToStart]);
 
+  /** Tua tới `ms` (tính từ đầu đoạn nếu có `segment`); đang phát thì phát tiếp từ đó. */
+  const seek = useCallback((ms: number) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const seg = segmentRef.current;
+    const length = seg ? seg.endMs - seg.startMs : Number.isFinite(audio.duration) ? audio.duration * 1000 : 0;
+    const target = Math.max(0, Math.min(ms, Math.max(0, length - 1)));
+    audio.currentTime = ((seg?.startMs ?? 0) + target) / 1000;
+    setCurrentMs(target);
+  }, []);
+
   /** Phát từ đầu một đoạn khác mà không cần render lại (màn kiểm tra mốc cắt). */
   const playSegment = useCallback(
     (next: AudioSegment) => {
@@ -120,5 +131,5 @@ export function useAudioPlayer(src: string | null, playbackRate = 1, segment: Au
   );
 
   const durationMs = segment ? segment.endMs - segment.startMs : fileDurationMs;
-  return { ready: Boolean(src), playing, currentMs, durationMs, play, pause, toggle, restart, playSegment };
+  return { ready: Boolean(src), playing, currentMs, durationMs, play, pause, toggle, restart, seek, playSegment };
 }
