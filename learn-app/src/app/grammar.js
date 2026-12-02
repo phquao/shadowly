@@ -142,21 +142,30 @@
       const btns = h("div", { class: "qhints" });
       async function check() {
         const text = val.trim(); if (!text) { toast("Hãy viết câu trả lời trước nhé.", "error"); ta.focus(); return; }
+        // Chấm tại chỗ: trùng một đáp án tham khảo (bỏ qua hoa/thường, dấu câu) → Đúng ngay, không cần gọi AI.
+        if (it.answers.some((ans) => E.text.sameText(text, ans))) {
+          gs.answers[it.id] = { text, verdict: "correct", score: 100, by: "match", at: new Date().toISOString() };
+          delete gs.drafts[it.id]; E.store.activity(); paint(); return;
+        }
         if (E.aiReady()) {
           checkBtn.disabled = true; fbArea.replaceChildren(h("p", { class: "small assess-loading", role: "status" }, `${E.aiName()} đang chấm…`));
           try {
             const r = await E.ai("grade", { pattern: g.pattern, explainVi: g.explainVi, promptVi: it.vi, reference: it.answers.slice(0, 4), answer: text });
             gs.answers[it.id] = { text, verdict: r.verdict, score: r.score, by: "ai", provider: r.provider, feedback: { criteria: r.criteria, corrected: r.corrected, explanationVi: r.explanationVi, alsoAccepted: r.alsoAccepted, mistakeTag: r.mistakeTag }, at: new Date().toISOString() };
             delete gs.drafts[it.id]; E.store.activity(); paint(); return;
-          } catch (e) { toast("Chưa chấm được bằng AI: " + e.message + " Chuyển sang tự đánh giá.", "error"); checkBtn.disabled = false; }
+          } catch (e) { checkBtn.disabled = false; fbArea.replaceChildren(selfCheck(text, e.message)); return; }
         }
         fbArea.replaceChildren(selfCheck(text));
       }
-      function selfCheck(text) {
+      /** aiError: có khi AI đã bật nhưng lần chấm này lỗi (proxy quá tải…) → nói rõ và cho thử lại. */
+      function selfCheck(text, aiError) {
         const keys = it.hintWords || [];
         const mark = (verdict) => { gs.answers[it.id] = { text, verdict, by: "self", at: new Date().toISOString() }; delete gs.drafts[it.id]; E.store.activity(); paint(); };
         return h("div", { class: "fb" },
-          h("div", { class: "fb-h" }, h("strong", null, "Tự đánh giá"), h("span", { class: "small faint strong" }, E.backend.ok ? "AI chưa bật — so với đáp án tham khảo" : "Mở trong Shadowly để được AI chấm")),
+          h("div", { class: "fb-h" }, h("strong", null, "Tự đánh giá"), h("span", { class: "small faint strong" }, aiError ? "AI tạm lỗi — so với đáp án tham khảo" : !E.backend.ok ? "Mở trong Shadowly để được AI chấm" : E.aiReady() ? "So với đáp án tham khảo" : "AI chưa bật — so với đáp án tham khảo")),
+          aiError ? h("div", { class: "callout callout-error row between", role: "alert", style: { display: "flex", gap: "12px" } },
+            h("span", { class: "small strong", style: { flex: "1 1 220px" } }, `Chưa chấm được bằng AI: ${aiError}`),
+            h("button", { type: "button", class: "btn btn-sm", onclick: () => check() }, icon("sparkle", 14), "Thử chấm lại bằng AI")) : null,
           h("span", { class: "lab" }, "So với đáp án tham khảo"), E.ui.diffView(text, it.answers[0]),
           h("div", { class: "stack", style: { gap: "8px" } }, it.answers.map((a, k) => h("div", { class: "corr" }, speakBtn(a, { small: true, label: "Nghe đáp án" }), h("span", { class: "tag " + (k ? "tag-alt" : "") }, k ? "Advanced" : "Basic"), h("span", { class: "en" }, a)))),
           keys.length ? h("div", { class: "keys" }, h("span", { class: "lab" }, "Cấu trúc nên có:"), keys.map((k) => { const hit = E.text.hasKey(text, k); return h("span", { class: "chip " + (hit ? "chip-ok" : "chip-miss") }, hit ? "✓ " : "○ ", k); })) : null,
@@ -168,7 +177,7 @@
         const vIcon = icon(ic, 20); vIcon.style.color = col;
         const f = a.feedback || {};
         return h("div", { class: "fb " + a.verdict },
-          h("div", { class: "fb-h" }, h("strong", null, vIcon, a.by === "ai" ? `${lb} · ${a.score}/100` : lb), h("span", { class: "small faint strong row nowrap", style: { gap: "4px" } }, a.by === "ai" ? [icon("sparkle", 14), `Chấm bởi ${E.aiName(a.provider)}`] : "Tự đánh giá")),
+          h("div", { class: "fb-h" }, h("strong", null, vIcon, a.by === "ai" || a.by === "match" ? `${lb} · ${a.score}/100` : lb), h("span", { class: "small faint strong row nowrap", style: { gap: "4px" } }, a.by === "ai" ? [icon("sparkle", 14), `Chấm bởi ${E.aiName(a.provider)}`] : a.by === "match" ? "Khớp đáp án tham khảo" : "Tự đánh giá")),
           h("div", { class: "stack", style: { gap: "4px" } }, h("span", { class: "lab" }, "Câu của bạn"), h("span", { class: "en strong" }, a.text)),
           a.by === "ai" && f.corrected ? h("div", { class: "stack", style: { gap: "4px" } }, h("span", { class: "lab" }, "Câu đã sửa"), h("div", { class: "corr" }, speakBtn(f.corrected, { small: true, label: "Nghe câu đúng" }), h("span", { class: "en" }, E.ui.diffView(a.text, f.corrected)))) : null,
           a.by === "self" ? h("div", { class: "stack", style: { gap: "4px" } }, h("span", { class: "lab" }, "Đáp án tham khảo"), h("div", { class: "corr" }, speakBtn(it.answers[0], { small: true }), h("span", { class: "en" }, it.answers[0]))) : null,
@@ -232,7 +241,8 @@
       const atts = items.map((it) => gs.answers[it.id]).filter(Boolean);
       const cnt = (v) => atts.filter((a) => a.verdict === v).length;
       const ai = atts.filter((a) => a.by === "ai");
-      const avg = ai.length ? Math.round(ai.reduce((s, a) => s + a.score, 0) / ai.length) : null;
+      const scored = atts.filter((a) => a.by === "ai" || a.by === "match"); // "match" = khớp đáp án, 100 điểm
+      const avg = scored.length ? Math.round(scored.reduce((s, a) => s + a.score, 0) / scored.length) : null;
       const hints = items.reduce((s, it) => s + (gs.hints[it.id] || 0), 0);
       const secs = gs.startedAt && gs.finishedAt ? Math.max(0, Math.round((new Date(gs.finishedAt) - new Date(gs.startedAt)) / 1000)) : null;
       const rub = Object.keys(CRIT_LABEL).map((k) => { const xs = ai.map((a) => a.feedback?.criteria?.find((c) => c.key === k)).filter(Boolean); return xs.length ? [k, xs.reduce((s, c) => s + c.score, 0) / xs.length, xs[0].max] : null; }).filter(Boolean);

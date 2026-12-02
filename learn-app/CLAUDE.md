@@ -34,7 +34,7 @@ Requirements → UI/UX Mockup → Design Review → Revision → User Approval �
 - Schema v2 thêm:
   - `customVocab: { [lessonId]: Vocab[] }` — từ người học tự thêm (Import / Gợi ý AI). ID dạng `u-<slug>-<rand>`, `source: "import" | "ai"`, `aiFilled: boolean`.
   - `wordScores: { [vocabId]: { word?: Score, sentence?: Score } }` — điểm phát âm gần nhất của từ và câu ví dụ. `Score = { score, weak: string[], at }`.
-  - `grammar: { [patternId]: { answers: { [itemId]: Attempt }, hints: { [itemId]: number }, startedAt, finishedAt } }` — bài tập Ngữ pháp. `Attempt = { text, verdict: "correct"|"partial"|"wrong"|"self", score?, by: "ai"|"self", feedback?, at }`.
+  - `grammar: { [patternId]: { answers: { [itemId]: Attempt }, hints: { [itemId]: number }, startedAt, finishedAt } }` — bài tập Ngữ pháp. `Attempt = { text, verdict: "correct"|"partial"|"wrong"|"self", score?, by: "ai"|"self"|"match", feedback?, at }`. `match` = khớp nguyên văn một đáp án tham khảo (bỏ qua hoa/thường, dấu câu) → Đúng 100, không gọi AI.
 - Không lưu audio trong localStorage. Bản ghi âm chỉ giữ trong bộ nhớ phiên (object URL), user xoá được.
 - Export/Import JSON toàn bộ state ở màn My Progress.
 - Bắt đầu từ 0. Không sinh tiến độ/điểm giả. Demo data (nếu có) phải gắn nhãn "Minh họa".

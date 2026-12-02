@@ -20,6 +20,8 @@ export { LearnAIRequest } from "@/lib/server/learn-ai/schema";
 type Provider = "claude" | "openai";
 const CLAUDE_MODEL = process.env.LEARN_AI_CLAUDE_MODEL || "claude-sonnet-5-5";
 const OPENAI_MODEL = process.env.LEARN_AI_OPENAI_MODEL || OPENAI_FEEDBACK_MODEL;
+/** Số yêu cầu gửi song song mỗi vòng (1–3). 2 = nhanh hơn khi proxy chập chờn, tốn gấp đôi lượt gọi. */
+const OPENAI_PARALLEL = Math.max(1, Math.min(3, Number(process.env.LEARN_AI_OPENAI_PARALLEL) || 2));
 
 /** LEARN_AI_PROVIDER (claude | openai). Bỏ trống: Claude nếu có key, không thì OpenAI. */
 export function learnAIProvider(): Provider | null {
@@ -55,23 +57,57 @@ async function callModel<S extends z.ZodType>(provider: Provider, schema: S, nam
       throw new AppError("Không gọi được Claude. Thử lại sau nhé.", 502);
     }
   }
-  try {
-    const completion = await getOpenAI().chat.completions.parse({
-      model: OPENAI_MODEL,
-      reasoning_effort: "low",
-      response_format: zodResponseFormat(schema, name),
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: user },
-      ],
-    });
-    const msg = completion.choices[0]?.message;
-    if (!msg?.parsed || msg.refusal) throw new AppError("AI chưa trả lời được lúc này. Thử lại nhé.", 502);
-    return msg.parsed as z.infer<S>;
-  } catch (error) {
-    throw toOpenAIAppError(error);
+  // Proxy OpenAI-compatible (vd. api.vilao.ai) chậm (8–13 s) và hay trả HTTP 200 với body {"error":{…"overloaded"…}}
+  // không có `choices`. Để nhanh hơn: mỗi vòng gửi LEARN_AI_OPENAI_PARALLEL yêu cầu cùng lúc (mặc định 2),
+  // lấy kết quả hợp lệ đầu tiên rồi huỷ phần còn lại; tối đa ROUNDS vòng.
+  const format = zodResponseFormat(schema, name);
+  const once = async (signal: AbortSignal): Promise<z.infer<S>> => {
+    let completion: unknown;
+    try {
+      completion = await getOpenAI().chat.completions.create({
+        model: OPENAI_MODEL,
+        reasoning_effort: "low",
+        response_format: format,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: user },
+        ],
+      }, { signal });
+    } catch (error) {
+      throw toOpenAIAppError(error);
+    }
+    const c = completion as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; error?: { message?: string } };
+    const msg = c.choices?.[0]?.message;
+    if (!msg) throw new RetryableError(c.error?.message || "phản hồi rỗng");
+    if (msg.refusal || !msg.content) throw new AppError("AI chưa trả lời được lúc này. Thử lại nhé.", 502);
+    let data: unknown;
+    try { data = JSON.parse(msg.content); } catch { throw new RetryableError("JSON không hợp lệ"); }
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) throw new RetryableError("kết quả sai định dạng");
+    return parsed.data as z.infer<S>;
+  };
+  const ROUNDS = 3;
+  let upstream = "";
+  for (let round = 1; round <= ROUNDS; round++) {
+    const ctl = new AbortController();
+    try {
+      const out = await Promise.any(Array.from({ length: OPENAI_PARALLEL }, () => once(ctl.signal)));
+      return out;
+    } catch (agg) {
+      const errors = agg instanceof AggregateError ? agg.errors : [agg];
+      const fatal = errors.find((e) => e instanceof AppError && e.status < 500);
+      if (fatal) throw fatal;
+      upstream = errors.map((e) => (e instanceof Error ? e.message : String(e))).at(-1) || upstream;
+      console.warn(`[learn-ai] ${name}: vòng ${round}/${ROUNDS} (${OPENAI_PARALLEL} yêu cầu song song) đều lỗi — ${upstream}`);
+    } finally {
+      ctl.abort(); // huỷ yêu cầu còn chạy
+    }
   }
+  throw new AppError(`AI đang quá tải hoặc trả lời lỗi (${upstream}). Thử lại sau ít phút nhé.`, 503);
 }
+
+/** Lỗi tạm thời từ proxy (quá tải, body rỗng/sai) → được thử lại. */
+class RetryableError extends Error {}
 
 const json = (x: unknown) => JSON.stringify(x, null, 2);
 
@@ -173,7 +209,7 @@ Câu tiếng Việt: "${input.promptVi}"
 Đáp án tham khảo (chấp nhận cách diễn đạt khác nếu đúng ngữ pháp, đúng ý, dùng đúng cấu trúc): ${json(input.reference)}
 Câu của người học: "${input.answer}"
 Chấm theo 5 tiêu chí, điểm tối đa: structure ${CRITERIA_MAX.structure} (dùng đúng cấu trúc), meaning ${CRITERIA_MAX.meaning} (đúng ý), grammar ${CRITERIA_MAX.grammar}, vocab ${CRITERIA_MAX.vocab}, natural ${CRITERIA_MAX.natural} (tự nhiên, chính tả, viết hoa).
-verdict: correct nếu tổng ≥ 90, partial nếu 50–89, wrong nếu < 50. Lỗi viết hoa/chính tả nhỏ chỉ trừ ở natural.`);
+verdict: correct nếu tổng ≥ 90, partial nếu 50–89, wrong nếu < 50. Lỗi viết hoa/chính tả nhỏ chỉ trừ ở natural.\nViết thật ngắn gọn: mỗi nhận xét tiêu chí ≤ 12 từ, phần giải thích 1 câu.`);
       const criteria = (Object.keys(CRITERIA_MAX) as (keyof typeof CRITERIA_MAX)[]).map((key) => {
         const c = out.criteria.find((x) => x.key === key);
         const max = CRITERIA_MAX[key];

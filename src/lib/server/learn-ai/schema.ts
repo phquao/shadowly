@@ -65,11 +65,11 @@ export const GradeOutput = z.object({
     z.object({
       key: z.enum(["structure", "meaning", "grammar", "vocab", "natural"]),
       score: z.number().describe("Điểm đạt được, không vượt quá max"),
-      noteVi: z.string().describe("Nhận xét ngắn tiếng Việt cho tiêu chí này"),
+      noteVi: z.string().describe("Nhận xét tiếng Việt cho tiêu chí này, tối đa 12 từ"),
     }),
   ),
   corrected: z.string().describe("Câu đã sửa, giữ ý và cách nói của người học càng nhiều càng tốt"),
-  explanationVi: z.string().describe("Giải thích lỗi chính bằng tiếng Việt, 1–2 câu"),
+  explanationVi: z.string().describe("Giải thích lỗi chính bằng tiếng Việt, 1 câu ngắn"),
   alsoAccepted: z.string().nullable().describe("Một cách diễn đạt đúng khác, hoặc null"),
   mistakeTag: z.string().nullable().describe("Tên lỗi ngắn tiếng Việt nếu có (vd: Thiếu mạo từ a/an), hoặc null"),
 });
