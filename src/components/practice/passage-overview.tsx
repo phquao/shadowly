@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { OVERVIEW_COLLAPSE_AFTER } from "@/lib/config/practice";
@@ -21,11 +21,70 @@ const SCORE_BADGE = {
   bad: "bg-peach-100 text-peach-800",
 };
 
-/** Toàn bộ đoạn văn dạng liền mạch, chiều cao cố định và cuộn bên trong. */
+const HEIGHT_KEY = "shadowly:overviewHeight";
+const MIN_HEIGHT = 96;
+const DEFAULT_HEIGHT = 120;
+
+const heightListeners = new Set<() => void>();
+function subscribeHeight(listener: () => void) {
+  heightListeners.add(listener);
+  return () => heightListeners.delete(listener);
+}
+function storeHeight(value: number) {
+  try {
+    localStorage.setItem(HEIGHT_KEY, String(value));
+  } catch {
+    // Trình duyệt chặn lưu trữ: chiều cao chỉ giữ trong phiên này.
+    memoryHeight = value;
+  }
+  heightListeners.forEach((listener) => listener());
+}
+let memoryHeight = DEFAULT_HEIGHT;
+
+function savedHeight() {
+  try {
+    const value = Number(localStorage.getItem(HEIGHT_KEY));
+    return value >= MIN_HEIGHT ? value : memoryHeight;
+  } catch {
+    return memoryHeight;
+  }
+}
+
+/** Toàn bộ đoạn văn dạng liền mạch, cuộn bên trong; kéo tay nắm ở đáy để đổi chiều cao (nhớ lại lần sau). */
 export function PassageOverview({ sentences, progress, currentIndex, onSelect }: PassageOverviewProps) {
   const [open, setOpen] = useState(sentences.length <= OVERVIEW_COLLAPSE_AFTER);
   const scrollRef = useRef<HTMLDivElement>(null);
   const currentRef = useRef<HTMLSpanElement>(null);
+  const height = useSyncExternalStore(subscribeHeight, savedHeight, () => DEFAULT_HEIGHT);
+  const drag = useRef<{ startY: number; startHeight: number } | null>(null);
+
+  /** Cao nhất = vừa đủ hiện hết đoạn văn, không quá 70% màn hình. */
+  const maxHeight = () => {
+    const content = scrollRef.current?.scrollHeight ?? DEFAULT_HEIGHT;
+    return Math.max(MIN_HEIGHT, Math.min(content, Math.round(window.innerHeight * 0.7)));
+  };
+  const resize = (next: number) => {
+    storeHeight(Math.round(Math.max(MIN_HEIGHT, Math.min(next, maxHeight()))));
+  };
+  const onGripDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    drag.current = { startY: event.clientY, startHeight: height };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const onGripMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current) resize(drag.current.startHeight + event.clientY - drag.current.startY);
+  };
+  const onGripUp = () => {
+    drag.current = null;
+  };
+  const onGripKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowDown: 24, ArrowUp: -24 }[event.key];
+    if (step !== undefined) resize(height + step);
+    else if (event.key === "Home") resize(MIN_HEIGHT);
+    else if (event.key === "End") resize(maxHeight());
+    else return;
+    event.preventDefault();
+  };
 
   // Tự cuộn để câu đang luyện luôn nằm trong vùng nhìn thấy.
   useEffect(() => {
@@ -68,7 +127,8 @@ export function PassageOverview({ sentences, progress, currentIndex, onSelect }:
             ref={scrollRef}
             tabIndex={0}
             aria-label="Toàn bộ đoạn văn, cuộn để xem thêm"
-            className="h-[120px] overflow-y-auto rounded-xl pr-1.5"
+            style={{ height }}
+            className="overflow-y-auto rounded-xl pr-1.5"
           >
             <p className="text-[15px] leading-[1.9]">
               {sentences.map((sentence, index) => {
@@ -108,6 +168,26 @@ export function PassageOverview({ sentences, progress, currentIndex, onSelect }:
                 );
               })}
             </p>
+          </div>
+
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-controls="overview-body"
+            aria-label="Kéo để đổi chiều cao đoạn văn"
+            aria-valuemin={MIN_HEIGHT}
+            aria-valuenow={height}
+            tabIndex={0}
+            onPointerDown={onGripDown}
+            onPointerMove={onGripMove}
+            onPointerUp={onGripUp}
+            onPointerCancel={onGripUp}
+            onKeyDown={onGripKey}
+            onDoubleClick={() => resize(height >= maxHeight() ? DEFAULT_HEIGHT : maxHeight())}
+            title="Kéo để kéo dài / thu ngắn · bấm đúp để mở hết"
+            className="group -my-1.5 flex h-6 cursor-ns-resize touch-none items-center justify-center rounded-lg outline-offset-2 focus-visible:outline-2 focus-visible:outline-lavender-600"
+          >
+            <span className="h-1.5 w-10 rounded-full bg-track transition-colors group-hover:bg-lavender-200 group-active:bg-lavender-300" />
           </div>
 
           <div className="flex flex-wrap gap-3.5 text-xs text-ink-soft" aria-hidden="true">
