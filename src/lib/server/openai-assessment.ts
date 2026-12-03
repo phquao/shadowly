@@ -1,8 +1,7 @@
 import { z } from "zod";
 import type { AccentConfig } from "@/lib/config/accents";
 import { AppError } from "@/lib/server/errors";
-import type OpenAI from "openai";
-import { GEMINI_ASSESS_MODEL, getGeminiDirect, getOpenAI, OPENAI_ASSESS_MODEL, toOpenAIAppError } from "@/lib/server/openai";
+import { getOpenAI, OPENAI_ASSESS_MODEL, toOpenAIAppError } from "@/lib/server/openai";
 import { tokenize } from "@/lib/text/sentences";
 import type { AssessmentResult, WordScore } from "@/lib/types";
 
@@ -106,7 +105,7 @@ function toResult(raw: OpenAIAssessment, referenceText: string): AssessmentResul
   };
 }
 
-/** Proxy: số yêu cầu gửi ngay từ đầu khi không có nhánh Google (ASSESS_OPENAI_PARALLEL, 1–3, mặc định 2). */
+/** Số yêu cầu gửi ngay từ đầu (ASSESS_OPENAI_PARALLEL, 1–3, mặc định 2). */
 const PARALLEL = Math.max(1, Math.min(3, Number(process.env.ASSESS_OPENAI_PARALLEL) || 2));
 /** Sau HEDGE_MS mà chưa có kết quả thì gửi thêm 1 yêu cầu dự phòng. */
 const HEDGE_MS = 12_000;
@@ -114,49 +113,25 @@ const HEDGE_MS = 12_000;
 const DEADLINE_MS = 50_000;
 const MAX_ATTEMPTS = 4;
 
-/** Lỗi tạm thời (quá tải, hết giờ, body rỗng/sai) → thử lại. */
+/** Lỗi tạm thời từ proxy (quá tải, hết giờ, body rỗng/sai) → thử lại. */
 class RetryableError extends Error {}
 
-/** Một "làn" gọi model: proxy (trả phí, ổn định) hoặc Google trực tiếp (gói miễn phí, hay quá tải/giới hạn lượt). */
-interface Lane {
-  name: "proxy" | "google";
-  client: OpenAI;
-  model: string;
-  /** Lỗi ở làn này có được gửi lại trên chính làn đó không (Google miễn phí: không, để khỏi dính giới hạn lượt). */
-  retry: boolean;
-}
-
 /**
- * Gói miễn phí của Google giới hạn lượt rất thấp (vd. gemini-3.8-flash: 20 lượt/ngày). Bị 429 thì tạm bỏ làn Google
- * GOOGLE_COOLDOWN_MS để khỏi gọi vô ích; hết thời gian thì thử lại.
- */
-const GOOGLE_COOLDOWN_MS = 30 * 60_000;
-let googlePausedUntil = 0;
-
-function assessLanes(): Lane[] {
-  const lanes: Lane[] = [{ name: "proxy", client: getOpenAI(), model: OPENAI_ASSESS_MODEL, retry: true }];
-  const google = getGeminiDirect();
-  if (google && Date.now() >= googlePausedUntil) lanes.push({ name: "google", client: google, model: GEMINI_ASSESS_MODEL, retry: false });
-  return lanes;
-}
-
-/**
- * Chấm phát âm bằng model nghe được audio (OpenAI-compatible).
- * Proxy có lúc trả lời 9 s, có lúc 30–60 s hoặc báo quá tải; Google trực tiếp (nếu có GEMINI_API_KEY) có lúc nhanh hơn,
- * có lúc 503/429. Nên "đua": gửi cùng lúc proxy + Google (không có Google thì PARALLEL yêu cầu proxy), kết quả hợp lệ
- * đầu tiên thắng, huỷ phần còn lại; lỗi tạm thời thì gửi bù trên proxy, chậm quá HEDGE_MS thì gửi thêm 1
- * (tối đa MAX_ATTEMPTS yêu cầu, DEADLINE_MS).
+ * Chấm phát âm bằng model nghe được audio của OpenAI.
+ * Proxy OpenAI-compatible có lúc trả lời 9 s, có lúc 30–60 s hoặc trả body lỗi "overloaded".
+ * Để nhanh và ổn định: gửi PARALLEL yêu cầu cùng lúc, lấy kết quả hợp lệ đầu tiên rồi huỷ phần còn lại;
+ * yêu cầu nào lỗi tạm thời thì gửi bù, chậm quá HEDGE_MS thì gửi thêm 1 (tối đa MAX_ATTEMPTS, DEADLINE_MS).
  * @param wav audio WAV PCM 16-bit mono (client đã chuyển về 16 kHz)
  */
 export async function assessWithOpenAI(wav: Buffer, referenceText: string, accent: AccentConfig): Promise<AssessmentResult> {
   const audio = wav.toString("base64");
 
-  const once = async (lane: Lane, signal: AbortSignal): Promise<OpenAIAssessment> => {
+  const once = async (signal: AbortSignal): Promise<OpenAIAssessment> => {
     let completion: unknown;
     try {
-      completion = await lane.client.chat.completions.create(
+      completion = await getOpenAI().chat.completions.create(
         {
-          model: lane.model,
+          model: OPENAI_ASSESS_MODEL,
           modalities: ["text"],
           temperature: 0.2,
           messages: [
@@ -198,32 +173,26 @@ export async function assessWithOpenAI(wav: Buffer, referenceText: string, accen
     try {
       return AssessmentSchema.parse(JSON.parse(args));
     } catch (error) {
-      console.error(`[assess] ${lane.name}: kết quả chấm không đúng định dạng`, error, args);
+      console.error("Kết quả chấm của OpenAI không đúng định dạng", error, args);
       throw new RetryableError("kết quả sai định dạng");
     }
   };
 
-  const parsed = await race(assessLanes(), once);
+  const parsed = await race(once);
   if (!parsed.speechDetected || !parsed.recognizedText.trim()) {
     throw new AppError("Không nghe rõ bạn đọc câu mẫu. Thử nói to, gần mic và đọc đúng câu nhé.", 422);
   }
   return toResult(parsed, referenceText);
 }
 
-/**
- * "Đua" giữa các làn: kết quả hợp lệ đầu tiên thắng. Lỗi tạm thời → gửi bù trên làn còn dùng được (ưu tiên làn
- * cho phép thử lại). Lỗi cố định (AppError: sai key, hết tiền, chờ xác nhận giá…) chỉ loại làn đó; hết làn mới báo lỗi.
- */
-function race<T>(lanes: Lane[], once: (lane: Lane, signal: AbortSignal) => Promise<T>): Promise<T> {
+/** Chạy `once` theo kiểu "đua": kết quả hợp lệ đầu tiên thắng; lỗi AppError (cấu hình, quyền, 4xx) dừng ngay. */
+function race<T>(once: (signal: AbortSignal) => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const ctl = new AbortController();
-    const startedAt = Date.now();
-    const dead = new Set<Lane>();
     let started = 0;
     let pending = 0;
     let settled = false;
     let upstream = "";
-    let fatal: AppError | null = null;
     const end = (fn: () => void) => {
       if (settled) return;
       settled = true;
@@ -233,43 +202,27 @@ function race<T>(lanes: Lane[], once: (lane: Lane, signal: AbortSignal) => Promi
       fn();
     };
     const giveUp = () =>
-      end(() =>
-        reject(fatal ?? new AppError(`Máy chấm đang quá tải${upstream ? ` (${upstream})` : ""}. Thử ghi âm lại sau ít phút nhé.`, 503)),
-      );
-    /** Làn để gửi bù / gửi thêm: làn còn sống và cho phép thử lại, không có thì bất kỳ làn còn sống. */
-    const spare = () => lanes.find((l) => !dead.has(l) && l.retry) ?? lanes.find((l) => !dead.has(l)) ?? null;
-    const launch = (lane: Lane | null) => {
-      if (!lane || settled || started >= MAX_ATTEMPTS) {
-        if (!settled && pending === 0) giveUp();
-        return;
-      }
+      end(() => reject(new AppError(`Máy chấm đang quá tải${upstream ? ` (${upstream})` : ""}. Thử ghi âm lại sau ít phút nhé.`, 503)));
+    const launch = () => {
       started++;
       pending++;
-      once(lane, ctl.signal).then(
-        (value) => {
-          console.info(`[assess] ${lane.name} (${lane.model}) trả kết quả sau ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
-          end(() => resolve(value));
-        },
+      once(ctl.signal).then(
+        (value) => end(() => resolve(value)),
         (error: unknown) => {
           pending--;
           if (settled) return;
-          const message = error instanceof Error ? error.message : String(error);
-          console.warn(`[assess] ${lane.name}: yêu cầu ${started}/${MAX_ATTEMPTS} lỗi — ${message}`);
-          if (error instanceof AppError || !lane.retry) dead.add(lane);
-          if (lane.name === "google" && error instanceof AppError && error.status === 429) {
-            googlePausedUntil = Date.now() + GOOGLE_COOLDOWN_MS;
-            console.warn(`[assess] google: hết lượt miễn phí, tạm dùng riêng proxy ${GOOGLE_COOLDOWN_MS / 60_000} phút`);
-          }
-          // Lỗi cố định của proxy mới đáng báo cho người dùng; lỗi của Google miễn phí (429, quá tải…) chỉ ghi log.
-          if (error instanceof AppError && lane.retry) fatal ??= error;
-          else upstream = message;
-          launch(spare());
+          if (error instanceof AppError) return end(() => reject(error));
+          upstream = error instanceof Error ? error.message : String(error);
+          console.warn(`[assess] yêu cầu ${started}/${MAX_ATTEMPTS} lỗi — ${upstream}`);
+          if (started < MAX_ATTEMPTS) launch();
+          else if (pending === 0) giveUp();
         },
       );
     };
     const deadline = setTimeout(giveUp, DEADLINE_MS);
-    const hedge = setTimeout(() => launch(spare()), HEDGE_MS);
-    if (lanes.length > 1) lanes.forEach((lane) => launch(lane));
-    else for (let i = 0; i < PARALLEL; i++) launch(lanes[0]);
+    const hedge = setTimeout(() => {
+      if (!settled && started < MAX_ATTEMPTS) launch();
+    }, HEDGE_MS);
+    for (let i = 0; i < PARALLEL; i++) launch();
   });
 }
