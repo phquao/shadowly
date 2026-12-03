@@ -17,6 +17,17 @@ export function getOpenAI(): OpenAI {
   return client;
 }
 
+/** Gọi thẳng Gemini của Google (endpoint tương thích OpenAI) khi có GEMINI_API_KEY; dùng để "đua" với proxy. */
+export const GEMINI_ASSESS_MODEL = process.env.ASSESS_GEMINI_MODEL || "gemini-3.8-flash";
+const GEMINI_BASE_URL = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai/";
+let gemini: OpenAI | null = null;
+
+export function getGeminiDirect(): OpenAI | null {
+  if (!process.env.GEMINI_API_KEY) return null;
+  gemini ??= new OpenAI({ apiKey: process.env.GEMINI_API_KEY, baseURL: GEMINI_BASE_URL });
+  return gemini;
+}
+
 /** Đổi lỗi của OpenAI SDK thành thông báo tiếng Việt cho người dùng. */
 export function toOpenAIAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
