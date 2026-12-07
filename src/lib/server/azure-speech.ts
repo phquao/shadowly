@@ -1,4 +1,5 @@
 import * as sdk from "microsoft-cognitiveservices-speech-sdk";
+import { WebsocketMessageAdapter } from "microsoft-cognitiveservices-speech-sdk/distrib/lib/src/common.browser/WebsocketMessageAdapter.js";
 import type { AccentConfig } from "@/lib/config/accents";
 import { AppError } from "@/lib/server/errors";
 import type {
@@ -9,6 +10,10 @@ import type {
   WordScore,
   WordTiming,
 } from "@/lib/types";
+
+// Node 22+ có sẵn WebSocket kiểu trình duyệt, không gửi được header chứa key, nên SDK bị từ chối kết nối
+// ("Unable to contact server. StatusCode: 1006"). Buộc SDK dùng gói `ws` của Node.
+WebsocketMessageAdapter.forceNpmWebSocket = true;
 
 /** Azure trả thời gian theo đơn vị tick = 100 nano giây. */
 const TICKS_PER_MS = 10_000;

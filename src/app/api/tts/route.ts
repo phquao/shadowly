@@ -2,6 +2,7 @@ import { z } from "zod";
 import { findVoice } from "@/lib/config/accents";
 import { SENTENCE_MAX_CHARS } from "@/lib/config/practice";
 import { synthesizeSpeech } from "@/lib/server/azure-speech";
+import { reserveSpeech } from "@/lib/server/azure-usage";
 import { AppError, errorResponse } from "@/lib/server/errors";
 import { requireUser } from "@/lib/server/require-user";
 
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
     const { text, voiceId } = parsed.data;
     if (!findVoice(voiceId)) throw new AppError("Giọng đọc không hợp lệ.");
 
+    // Ghi nhận mức dùng và chặn khi chạm hạn mức tháng, để không phát sinh phí
+    await reserveSpeech(text.length);
     return Response.json(await synthesizeSpeech(text, voiceId));
   } catch (error) {
     return errorResponse(error, "Không sinh được audio. Thử lại nhé.");
