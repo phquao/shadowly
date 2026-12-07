@@ -61,9 +61,9 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
   const initialAccent = linkedAccent ?? draft?.accent ?? ACCENTS[0].id;
 
   const hasYouTubeDraft = useYouTubeStore((s) => Boolean(s.draft));
-  // Giọng AI nằm giữa; khi SHOW_TTS_SOURCE tắt thì ẩn, riêng link từ web học (?passage=) vẫn mở bằng Giọng AI.
+  // "Tạo giọng nói" (Giọng AI) đứng đầu; khi SHOW_TTS_SOURCE tắt thì ẩn, riêng link từ web học (?passage=) vẫn mở bằng nguồn này.
   const sources: AudioSource[] =
-    SHOW_TTS_SOURCE || linkedPassage ? ["upload", "tts", "youtube"] : ["upload", "youtube"];
+    SHOW_TTS_SOURCE || linkedPassage ? ["tts", "upload", "youtube"] : ["upload", "youtube"];
   const [source, setSource] = useState<AudioSource>(() => {
     if (linkedPassage) return "tts";
     if (draft && !hasYouTubeDraft) return "upload";

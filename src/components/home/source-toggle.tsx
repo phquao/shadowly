@@ -3,7 +3,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import type { AudioSource } from "@/lib/types";
 
 const OPTIONS: Record<AudioSource, { label: string; icon: IconName }> = {
-  tts: { label: "Giọng AI", icon: "sparkle" },
+  tts: { label: "Tạo giọng nói", icon: "sparkle" },
   upload: { label: "File của tôi", icon: "upload" },
   youtube: { label: "Link YouTube", icon: "youtube" },
 };
