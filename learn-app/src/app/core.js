@@ -230,8 +230,9 @@
   /* Bản ghi trong phiên — không lưu bền (PRD: không lưu audio vào localStorage). */
   E.recordings = new Map();
 
-  /* Phát lại bản ghi của người học, khuếch đại về mức to chuẩn (mic laptop thường thu nhỏ). */
-  const PLAY_PEAK = 0.9, PLAY_MAX_GAIN = 10;
+  /* Phát lại bản ghi của người học, khuếch đại về mức to chuẩn (mic laptop thường thu nhỏ).
+     Không khuếch đại quá PLAY_MAX_GAIN: tăng nhiều thì tiếng ồn nền cũng to lên, nghe rè. */
+  const PLAY_PEAK = 0.9, PLAY_MAX_GAIN = 3;
   let playCtx = null, playing = null;
   const decoded = new WeakMap();
   async function ctxReady() {
@@ -257,14 +258,24 @@
    * rec: { url, blob? }. Trả lại chính thẻ audio.
    */
   E.boostAudio = function (el, rec) {
+    let ready = false, preparing = false;
     el.addEventListener("play", async () => {
       E.speech.stop();
       if (playing) { try { playing.stop(); } catch (_) { /* đã dừng */ } playing = null; }
+      if (ready || preparing) return;
+      // Lần phát đầu: tạm dừng, nối bộ khuếch đại xong rồi mới phát.
+      // Nối trong lúc đang phát thì âm lượng đổi giữa chừng, nghe bị giựt.
+      preparing = true;
+      el.pause();
       try {
         const ctx = await ctxReady();
+        const { gain } = await analyse(rec);
         if (!el._gain) { const g = ctx.createGain(); ctx.createMediaElementSource(el).connect(g).connect(ctx.destination); el._gain = g; }
-        el._gain.gain.value = (await analyse(rec)).gain;
+        el._gain.gain.value = gain;
       } catch (_) { /* Web Audio lỗi: thẻ audio vẫn phát ở âm lượng gốc */ }
+      ready = true;
+      preparing = false;
+      el.play().catch(() => { /* người học đã bấm dừng */ });
     });
     return el;
   };
