@@ -7,10 +7,11 @@ import { audioStore } from "@/lib/storage/audio-store";
 import type { PracticeSession, Sentence, WordTiming } from "@/lib/types";
 
 export interface SentenceAudio {
-  url: string;
+  /** null với bài YouTube: tiếng mẫu phát bằng trình phát YouTube (useYouTubePlayer) */
+  url: string | null;
   words: WordTiming[];
   durationMs: number;
-  /** Chỉ có với file user tải lên: đoạn của câu trong file */
+  /** Chỉ có với file user tải lên / video YouTube: đoạn của câu */
   segment: AudioSegment | null;
 }
 
@@ -62,19 +63,22 @@ function useUploadedAudio(sessionId: string | null) {
   };
 }
 
-/** Audio mẫu của một câu: giọng Azure hoặc một đoạn trong file user tải lên. */
+const noop = () => undefined;
+
+/** Audio mẫu của một câu: giọng Azure, một đoạn trong file user tải lên, hoặc một đoạn video YouTube. */
 export function useSentenceAudio(session: PracticeSession, index: number): SentenceAudioState {
   const sentence: Sentence = session.sentences[index];
-  const isUpload = session.audioSource === "upload";
-  const tts = useTts(isUpload ? undefined : sentence.text, session.voiceId);
-  const upload = useUploadedAudio(isUpload ? session.id : null);
+  const source = session.audioSource ?? "tts";
+  const isTts = source === "tts";
+  const tts = useTts(isTts ? sentence.text : undefined, session.voiceId);
+  const upload = useUploadedAudio(source === "upload" ? session.id : null);
 
   const nextText = session.sentences[index + 1]?.text;
   useEffect(() => {
-    if (!isUpload) prefetchTts(nextText, session.voiceId);
-  }, [isUpload, nextText, session.voiceId]);
+    if (isTts) prefetchTts(nextText, session.voiceId);
+  }, [isTts, nextText, session.voiceId]);
 
-  if (!isUpload) {
+  if (isTts) {
     return {
       audio: tts.audio ? { ...tts.audio, segment: null } : null,
       loading: tts.loading,
@@ -85,9 +89,18 @@ export function useSentenceAudio(session: PracticeSession, index: number): Sente
 
   const startMs = sentence.startMs ?? 0;
   const endMs = sentence.endMs ?? startMs;
+  const segment = { startMs, endMs };
+  if (source === "youtube") {
+    return {
+      audio: { url: null, words: sentence.words ?? [], durationMs: endMs - startMs, segment },
+      loading: false,
+      error: null,
+      retry: noop,
+    };
+  }
   return {
     audio: upload.url
-      ? { url: upload.url, words: sentence.words ?? [], durationMs: endMs - startMs, segment: { startMs, endMs } }
+      ? { url: upload.url, words: sentence.words ?? [], durationMs: endMs - startMs, segment }
       : null,
     loading: upload.loading,
     error: upload.error,

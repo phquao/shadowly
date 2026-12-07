@@ -11,6 +11,7 @@ import type {
   PracticeSession,
   Sentence,
   UploadedAudioInfo,
+  YouTubeSourceInfo,
 } from "@/lib/types";
 
 type LoadStatus = "idle" | "loading" | "ready";
@@ -24,6 +25,13 @@ export type StartSessionInput =
       sentences: Omit<Sentence, "id">[];
       audio: Blob;
       upload: UploadedAudioInfo;
+    }
+  | {
+      audioSource: "youtube";
+      accent: AccentId;
+      voiceId: string;
+      sentences: Omit<Sentence, "id">[];
+      youtube: YouTubeSourceInfo;
     };
 
 interface PracticeState {
@@ -99,6 +107,7 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
       voiceId: input.voiceId,
       audioSource: input.audioSource,
       upload: input.audioSource === "upload" ? input.upload : null,
+      youtube: input.audioSource === "youtube" ? input.youtube : null,
       sentences,
       progress: Object.fromEntries(sentences.map((s) => [s.id, { attempts: 0, best: null, latest: null }])),
       currentIndex: 0,

@@ -11,14 +11,16 @@ import { SentenceResult } from "@/components/practice/sentence-result";
 import { BottomBar, ErrorNote, Screen } from "@/components/ui/screen";
 import type { SegmentStatus } from "@/components/ui/segmented-progress";
 import { Spinner } from "@/components/ui/spinner";
-import { useAudioPlayer } from "@/hooks/use-audio-player";
+import { YouTubeFrame } from "@/components/youtube/youtube-frame";
 import { useRecorder } from "@/hooks/use-recorder";
+import { useSamplePlayer } from "@/hooks/use-sample-player";
 import { useSentenceAudio, type SentenceAudioState } from "@/hooks/use-sentence-audio";
 import { requestAssessment } from "@/lib/api/client";
 import { toWav16k } from "@/lib/audio/wav";
 import { findVoice, getAccent } from "@/lib/config/accents";
 import { PLAYBACK_RATES } from "@/lib/config/practice";
 import type { AssessmentResult, PracticeSession, Sentence } from "@/lib/types";
+import type { YTPlayer } from "@/lib/youtube/player";
 import { usePracticeStore } from "@/store/practice-store";
 
 export function PracticeScreen() {
@@ -58,9 +60,13 @@ function PracticeSessionView({ session }: { session: PracticeSession }) {
   const [rate, setRate] = useState(1);
   const [subtitleHidden, setSubtitleHidden] = useState(false);
   const sample = useSentenceAudio(session, index);
+  const youtube = session.audioSource === "youtube" ? session.youtube : null;
+  // Trình phát YouTube tạo một lần cho cả bài, các câu dùng chung (tạo lại mỗi câu sẽ chậm)
+  const [ytPlayer, setYtPlayer] = useState<YTPlayer | null>(null);
 
-  const voice = session.audioSource === "upload" ? null : findVoice(session.voiceId)?.voice;
-  const meta = `${getAccent(session.accent).label}${voice ? ` · ${voice.name}` : session.audioSource === "upload" ? " · File của tôi" : ""}`;
+  const sourceLabel = session.audioSource === "upload" ? " · File của tôi" : youtube ? " · YouTube" : "";
+  const voice = sourceLabel ? null : findVoice(session.voiceId)?.voice;
+  const meta = `${getAccent(session.accent).label}${voice ? ` · ${voice.name}` : sourceLabel}`;
 
   const segments: SegmentStatus[] = session.sentences.map((s, i) =>
     i === index ? "current" : session.progress[s.id]?.best ? "done" : "todo",
@@ -89,12 +95,22 @@ function PracticeSessionView({ session }: { session: PracticeSession }) {
         onBack={() => (showResult ? setResultFor(null) : router.push("/"))}
       />
 
+      {youtube && (
+        <YouTubeFrame
+          videoId={youtube.videoId}
+          title={youtube.title}
+          onPlayer={setYtPlayer}
+          segment={sample.audio?.segment}
+        />
+      )}
+
       {showResult ? (
         <SentenceResult
           sentence={sentence}
           progress={progress}
           sampleUrl={sample.audio?.url ?? null}
           sampleSegment={sample.audio?.segment ?? null}
+          ytPlayer={ytPlayer}
           recordingUrl={recordings[sentence.id] ?? null}
           onRetry={() => setResultFor(null)}
           onNext={next}
@@ -113,6 +129,8 @@ function PracticeSessionView({ session }: { session: PracticeSession }) {
             session={session}
             sentence={sentence}
             sample={sample}
+            ytPlayer={ytPlayer}
+            waitingForVideo={Boolean(youtube) && !ytPlayer}
             rate={rate}
             onCycleRate={() => setRate(PLAYBACK_RATES[(PLAYBACK_RATES.findIndex((r) => r === rate) + 1) % PLAYBACK_RATES.length])}
             subtitleHidden={subtitleHidden}
@@ -138,6 +156,9 @@ interface PracticeStageProps {
   session: PracticeSession;
   sentence: Sentence;
   sample: SentenceAudioState;
+  /** Bài YouTube: trình phát dùng chung của cả bài (null khi chưa sẵn sàng) */
+  ytPlayer: YTPlayer | null;
+  waitingForVideo: boolean;
   rate: number;
   onCycleRate: () => void;
   subtitleHidden: boolean;
@@ -154,7 +175,7 @@ interface PracticeStageProps {
 /** Phần nghe – nói của một câu. Đặt key theo câu để audio và ghi âm reset khi đổi câu. */
 function PracticeStage(props: PracticeStageProps) {
   const { session, sentence, sample, rate, bestScore } = props;
-  const player = useAudioPlayer(sample.audio?.url ?? null, rate, sample.audio?.segment ?? null);
+  const player = useSamplePlayer(sample.audio?.url ?? null, props.ytPlayer, rate, sample.audio?.segment ?? null);
   const [assessing, setAssessing] = useState(false);
   const [assessError, setAssessError] = useState<string | null>(null);
 
@@ -192,7 +213,7 @@ function PracticeStage(props: PracticeStageProps) {
       />
 
       <AudioBar
-        loading={sample.loading}
+        loading={sample.loading || props.waitingForVideo}
         error={sample.error}
         playing={player.playing}
         currentMs={player.currentMs}

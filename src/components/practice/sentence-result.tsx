@@ -8,23 +8,37 @@ import { ScoreRing } from "@/components/ui/score-ring";
 import { BottomBar } from "@/components/ui/screen";
 import { WordScoreText } from "@/components/practice/word-score-text";
 import { useAudioPlayer, type AudioSegment } from "@/hooks/use-audio-player";
+import { useSamplePlayer } from "@/hooks/use-sample-player";
 import { RETRY_THRESHOLD } from "@/lib/config/practice";
 import { scoreHeadline } from "@/lib/scoring/score";
 import type { Sentence, SentenceProgress } from "@/lib/types";
+import type { YTPlayer } from "@/lib/youtube/player";
 
 interface SentenceResultProps {
   sentence: Sentence;
   progress: SentenceProgress;
   sampleUrl: string | null;
   sampleSegment?: AudioSegment | null;
+  /** Bài YouTube: phát mẫu bằng trình phát YouTube của bài */
+  ytPlayer?: YTPlayer | null;
   recordingUrl: string | null;
   onRetry: () => void;
   onNext: () => void;
   nextLabel: string;
 }
 
-export function SentenceResult({ sentence, progress, sampleUrl, sampleSegment = null, recordingUrl, onRetry, onNext, nextLabel }: SentenceResultProps) {
-  const sample = useAudioPlayer(sampleUrl, 1, sampleSegment);
+export function SentenceResult({
+  sentence,
+  progress,
+  sampleUrl,
+  sampleSegment = null,
+  ytPlayer = null,
+  recordingUrl,
+  onRetry,
+  onNext,
+  nextLabel,
+}: SentenceResultProps) {
+  const sample = useSamplePlayer(sampleUrl, ytPlayer, 1, sampleSegment);
   const mine = useAudioPlayer(recordingUrl);
   const result = progress.latest;
   if (!result) return null;
@@ -77,7 +91,7 @@ export function SentenceResult({ sentence, progress, sampleUrl, sampleSegment = 
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="soft" tone="sky" onClick={playSample} disabled={!sampleUrl}>
+        <Button variant="soft" tone="sky" onClick={playSample} disabled={!sampleUrl && !ytPlayer}>
           <Icon name={sample.playing ? "pause" : "play"} size={14} strokeWidth={2.4} />
           Nghe mẫu
         </Button>

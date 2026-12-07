@@ -12,14 +12,24 @@ export interface Voice {
 export interface Sentence {
   id: string;
   text: string;
-  /** Chỉ có khi audio là file user tải lên: đoạn [startMs, endMs] của câu trong file */
+  /** Chỉ có khi audio là file user tải lên hoặc video YouTube: đoạn [startMs, endMs] của câu */
   startMs?: number;
   endMs?: number;
   /** Thời điểm từng từ, tính từ đầu câu (offsetMs) và vị trí trong câu (textOffset) */
   words?: WordTiming[];
 }
 
-export type AudioSource = "tts" | "upload";
+export type AudioSource = "tts" | "upload" | "youtube";
+
+/** Bài luyện từ link YouTube: tiếng mẫu phát bằng trình phát YouTube nhúng. */
+export interface YouTubeSourceInfo {
+  videoId: string;
+  title: string;
+  author: string;
+  durationMs: number;
+  /** Nguồn phụ đề đã dùng để cắt câu */
+  captions: "manual" | "asr" | "srt";
+}
 
 export interface UploadedAudioInfo {
   name: string;
@@ -113,6 +123,7 @@ export interface PracticeSession {
   /** Bài cũ trước khi có tính năng tải file không có trường này: coi như "tts" */
   audioSource?: AudioSource;
   upload?: UploadedAudioInfo | null;
+  youtube?: YouTubeSourceInfo | null;
   sentences: Sentence[];
   progress: Record<string, SentenceProgress>;
   currentIndex: number;

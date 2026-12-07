@@ -1,29 +1,35 @@
 "use client";
 
 import clsx from "clsx";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { BottomBar, ErrorNote, Screen } from "@/components/ui/screen";
 import { Waveform } from "@/components/upload/waveform";
-import { useAudioPlayer } from "@/hooks/use-audio-player";
+import { useSamplePlayer } from "@/hooks/use-sample-player";
 import { UPLOAD_MAX_SENTENCES } from "@/lib/config/practice";
 import { formatDuration, formatTimestamp } from "@/lib/format";
 import { mergeWithNext, nudgeBoundary, sentenceWarnings } from "@/lib/split/edit";
 import type { SplitMethod, SplitSentence } from "@/lib/split/types";
+import type { YTPlayer } from "@/lib/youtube/player";
 
 const NUDGE_MS = 100;
-const METHOD_LABEL: Record<SplitMethod, string> = {
+const METHOD_LABEL: Record<SplitMethod | "captions", string> = {
   silence: "cắt theo khoảng lặng",
   whisper: "cắt bằng AI",
+  captions: "khớp theo phụ đề",
 };
 
 interface SplitReviewProps {
-  audioUrl: string;
+  /** null với video YouTube (phát bằng ytPlayer) */
+  audioUrl: string | null;
   peaks: number[];
   totalMs: number;
-  method: SplitMethod;
+  method: SplitMethod | "captions";
+  /** Video YouTube: trình phát thay cho file audio, và khung video thay cho sóng âm */
+  ytPlayer?: YTPlayer | null;
+  video?: ReactNode;
   sentences: SplitSentence[];
   onChange: (sentences: SplitSentence[]) => void;
   onBack: () => void;
@@ -36,10 +42,11 @@ interface SplitReviewProps {
 
 export function SplitReview(props: SplitReviewProps) {
   const { sentences, totalMs, onChange } = props;
-  const [selected, setSelected] = useState(0);
+  // Mở sẵn câu đầu tiên cần kiểm tra (nếu có)
+  const [selected, setSelected] = useState(() => Math.max(0, sentences.findIndex((s) => s.needsReview)));
   const index = Math.min(selected, sentences.length - 1);
   const current = sentences[index];
-  const player = useAudioPlayer(props.audioUrl, 1, current);
+  const player = useSamplePlayer(props.audioUrl, props.ytPlayer ?? null, 1, current);
   const warnings = useMemo(() => sentenceWarnings(sentences), [sentences]);
   const tooMany = sentences.length > UPLOAD_MAX_SENTENCES;
 
@@ -87,14 +94,16 @@ export function SplitReview(props: SplitReviewProps) {
         </div>
       </header>
 
-      <Waveform
-        peaks={props.peaks}
-        totalMs={totalMs}
-        sentences={sentences}
-        selected={index}
-        playheadMs={player.playing ? current.startMs + player.currentMs : null}
-        onSelect={select}
-      />
+      {props.video ?? (
+        <Waveform
+          peaks={props.peaks}
+          totalMs={totalMs}
+          sentences={sentences}
+          selected={index}
+          playheadMs={player.playing ? current.startMs + player.currentMs : null}
+          onSelect={select}
+        />
+      )}
 
       <section
         aria-label={`Câu ${index + 1} đang chọn`}

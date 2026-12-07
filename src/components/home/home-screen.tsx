@@ -10,6 +10,7 @@ import { PassageInput } from "@/components/home/passage-input";
 import { SamplePassages } from "@/components/home/sample-passages";
 import { SourceToggle } from "@/components/home/source-toggle";
 import { VoicePicker } from "@/components/home/voice-picker";
+import { YouTubeSource } from "@/components/home/youtube-source";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { BottomBar, ErrorNote, Screen } from "@/components/ui/screen";
@@ -18,6 +19,7 @@ import {
   PASSAGE_MAX_CHARS,
   PASSAGE_MAX_SENTENCES,
   SENTENCE_MAX_CHARS,
+  SHOW_TTS_SOURCE,
   UPLOAD_MAX_SENTENCES,
   UPLOAD_TRANSCRIPT_MAX_CHARS,
 } from "@/lib/config/practice";
@@ -26,6 +28,7 @@ import { splitSentences } from "@/lib/text/sentences";
 import type { AccentId, AudioSource } from "@/lib/types";
 import { usePracticeStore } from "@/store/practice-store";
 import { useUploadStore } from "@/store/upload-store";
+import { useYouTubeStore } from "@/store/youtube-store";
 
 function validate(passage: string, sentences: string[]): string | null {
   if (sentences.length === 0) return "Hãy nhập một đoạn văn tiếng Anh trước nhé.";
@@ -57,14 +60,21 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
   const linkedAccent = ACCENTS.find((a) => a.id === searchParams.get("accent"))?.id;
   const initialAccent = linkedAccent ?? draft?.accent ?? ACCENTS[0].id;
 
-  const [source, setSource] = useState<AudioSource>(linkedPassage || !draft ? "tts" : "upload");
+  const hasYouTubeDraft = useYouTubeStore((s) => Boolean(s.draft));
+  // Giọng AI nằm giữa; khi SHOW_TTS_SOURCE tắt thì ẩn, riêng link từ web học (?passage=) vẫn mở bằng Giọng AI.
+  const sources: AudioSource[] =
+    SHOW_TTS_SOURCE || linkedPassage ? ["upload", "tts", "youtube"] : ["upload", "youtube"];
+  const [source, setSource] = useState<AudioSource>(() => {
+    if (linkedPassage) return "tts";
+    if (draft && !hasYouTubeDraft) return "upload";
+    return SHOW_TTS_SOURCE && !hasYouTubeDraft ? "tts" : "youtube";
+  });
   const [passage, setPassage] = useState(linkedPassage ?? SAMPLE_PASSAGES[0].text);
   const [accent, setAccent] = useState<AccentId>(initialAccent);
   const [voiceId, setVoiceId] = useState(getAccent(initialAccent).voices[0].id);
   const [audio, setAudio] = useState<PickedAudio | null>(draft?.audio ?? null);
   const [transcript, setTranscript] = useState(draft?.transcript ?? "");
   const [error, setError] = useState<string | null>(null);
-
 
   const sentences = useMemo(() => splitSentences(passage), [passage]);
   const transcriptSentences = useMemo(() => splitSentences(transcript), [transcript]);
@@ -127,11 +137,14 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
         <p className="text-sm text-ink-soft">
           {source === "tts"
             ? "Dán đoạn văn tiếng Anh, chọn giọng đọc và bắt đầu nói theo từng câu."
-            : "Tải file audio tiếng Anh của bạn, app sẽ tự cắt thành từng câu để nói theo."}
+            : source === "youtube"
+              ? "Dán link video YouTube có phụ đề tiếng Anh, app tự cắt thành từng câu để nói theo."
+              : "Tải file audio tiếng Anh của bạn, app sẽ tự cắt thành từng câu để nói theo."}
         </p>
       </div>
 
       <SourceToggle
+        sources={sources}
         value={source}
         onChange={(next) => {
           setSource(next);
@@ -139,7 +152,9 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
         }}
       />
 
-      {source === "tts" ? (
+      {source === "youtube" ? (
+        <YouTubeSource accent={accent} onAccentChange={changeAccent} />
+      ) : source === "tts" ? (
         <>
           <PassageInput
             value={passage}
@@ -199,21 +214,23 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
         </>
       )}
 
-      {error && <ErrorNote>{error}</ErrorNote>}
+      {source !== "youtube" && error && <ErrorNote>{error}</ErrorNote>}
 
-      <BottomBar>
-        {source === "tts" ? (
-          <Button size="lg" block onClick={start}>
-            Tạo bài luyện
-            <Icon name="arrow-right" size={18} strokeWidth={2.4} />
-          </Button>
-        ) : (
-          <Button size="lg" block onClick={split}>
-            <Icon name="scissors" size={18} strokeWidth={2.2} />
-            Cắt câu tự động
-          </Button>
-        )}
-      </BottomBar>
+      {source !== "youtube" && (
+        <BottomBar>
+          {source === "tts" ? (
+            <Button size="lg" block onClick={start}>
+              Tạo bài luyện
+              <Icon name="arrow-right" size={18} strokeWidth={2.4} />
+            </Button>
+          ) : (
+            <Button size="lg" block onClick={split}>
+              <Icon name="scissors" size={18} strokeWidth={2.2} />
+              Cắt câu tự động
+            </Button>
+          )}
+        </BottomBar>
+      )}
     </Screen>
   );
 }

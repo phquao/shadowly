@@ -74,6 +74,8 @@ export function nudgeBoundary(
     updated = { ...s, endMs };
   }
   if (updated.wordsEstimated) updated = withEstimatedWords(updated);
+  // Người học đã chỉnh tay mốc của câu này thì không cần nhắc kiểm tra nữa
+  updated.needsReview = false;
   return list.map((item, i) => (i === index ? updated : item));
 }
 
@@ -100,10 +102,12 @@ export function mergeWithNext(list: SplitSentence[], index: number): SplitSenten
 
 /** Câu dài/ngắn bất thường so với số chữ: dễ là cắt lệch, nên gợi ý nghe lại. */
 export function sentenceWarnings(list: SplitSentence[]): (string | null)[] {
-  if (list.length < 3) return list.map(() => null);
+  const review = "cần kiểm tra: lời đã sửa khác phụ đề gốc";
+  if (list.length < 3) return list.map((s) => (s.needsReview ? review : null));
   const rates = list.map((s) => (s.endMs - s.startMs) / Math.max(1, s.text.length));
   const median = [...rates].sort((a, b) => a - b)[Math.floor(rates.length / 2)];
-  return rates.map((rate) => {
+  return rates.map((rate, i) => {
+    if (list[i].needsReview) return review;
     if (rate < median * 0.55) return "hơi ngắn so với số chữ, nên nghe lại";
     if (rate > median * 1.8) return "hơi dài, có thể lẫn sang câu khác";
     return null;

@@ -1,3 +1,9 @@
+/**
+ * Hiện lựa chọn "Giọng AI" ở nút chọn nguồn audio (cần AZURE_SPEECH_KEY để tạo giọng đọc).
+ * Đặt false để ẩn; link từ web học (/learn?passage=…) vẫn dùng Giọng AI dù cờ này tắt.
+ */
+export const SHOW_TTS_SOURCE = true;
+
 export const PASSAGE_MAX_CHARS = 1000;
 export const PASSAGE_MAX_SENTENCES = 15;
 export const SENTENCE_MAX_CHARS = 300;

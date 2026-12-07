@@ -46,6 +46,11 @@
   --color-sky-800: #234e86;
 }
 
+/* Luôn chừa chỗ cho thanh cuộn dọc: trang ngắn (không cuộn) và trang dài không bị lệch ngang khi đổi tab. */
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   background: var(--color-canvas);

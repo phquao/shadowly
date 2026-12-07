@@ -9,6 +9,8 @@ export interface SplitSentence {
   words: WordTiming[];
   /** true: thời điểm từng từ chỉ là ước lượng (cắt theo khoảng lặng) */
   wordsEstimated: boolean;
+  /** true: mốc thời gian chưa chắc (văn bản khớp kém với phụ đề gốc), người học nên nghe lại */
+  needsReview?: boolean;
 }
 
 /** Một từ Whisper nhận dạng được, mốc thời gian tính theo cả file. */

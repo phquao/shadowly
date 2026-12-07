@@ -10,6 +10,8 @@ interface RefToken {
   textOffset: number;
   startMs: number | null;
   endMs: number | null;
+  /** true: khớp đúng chữ với một từ có mốc thời gian */
+  matched?: boolean;
 }
 
 /**
@@ -39,6 +41,7 @@ function alignTokens(ref: RefToken[], hyp: TimedWord[]) {
     if (cost[at(i, j)] === sub) {
       ref[i - 1].startMs = hyp[j - 1].startMs;
       ref[i - 1].endMs = hyp[j - 1].endMs;
+      ref[i - 1].matched = ref[i - 1].norm === hypNorm[j - 1];
       i--;
       j--;
     } else if (cost[at(i, j)] === cost[at(i - 1, j)] + 1) {
@@ -82,8 +85,19 @@ function toSentence(text: string, tokens: { textOffset: number; text: string; st
   return { text, startMs, endMs: tokens[tokens.length - 1].endMs, words, wordsEstimated: false };
 }
 
-/** Có văn bản: giữ nguyên câu của user, lấy mốc thời gian từ Whisper. */
-export function alignWithTranscript(sentences: string[], hyp: TimedWord[], totalMs: number): SplitSentence[] {
+/** Câu có dưới tỉ lệ này số từ khớp đúng chữ thì đánh dấu cần kiểm tra (khi bật flagLowMatch). */
+const MIN_MATCH_RATIO = 0.6;
+
+/**
+ * Có văn bản: giữ nguyên câu của user, lấy mốc thời gian từ Whisper (hoặc phụ đề YouTube).
+ * flagLowMatch: đánh dấu needsReview cho câu khớp kém (vd. người học sửa phụ đề nhiều).
+ */
+export function alignWithTranscript(
+  sentences: string[],
+  hyp: TimedWord[],
+  totalMs: number,
+  { flagLowMatch = false }: { flagLowMatch?: boolean } = {},
+): SplitSentence[] {
   const ref: RefToken[] = sentences.flatMap((text, sentence) =>
     tokenize(text)
       .filter((t) => t.isWord)
@@ -94,7 +108,9 @@ export function alignWithTranscript(sentences: string[], hyp: TimedWord[], total
 
   const raw = sentences.map((text, k) => {
     const tokens = ref.filter((t) => t.sentence === k) as (RefToken & { startMs: number; endMs: number })[];
-    return toSentence(text, tokens);
+    const sentence = toSentence(text, tokens);
+    if (flagLowMatch && tokens.filter((t) => t.matched).length < tokens.length * MIN_MATCH_RATIO) sentence.needsReview = true;
+    return sentence;
   });
   return padSentences(raw, totalMs);
 }
