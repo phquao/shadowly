@@ -3,21 +3,32 @@ import type { Sentence } from "@/lib/types";
 /** Intl.Segmenter tách sai sau các từ viết tắt này, cần ghép lại với câu sau. */
 const ABBREVIATION = /\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|Mt|vs|etc|e\.g|i\.e|a\.m|p\.m|U\.S|U\.K)\.$/i;
 
-/** Tách đoạn văn thành từng câu bằng Intl.Segmenter (chạy được cả browser lẫn Node). */
+/**
+ * Dấu "/" có khoảng trắng ở ít nhất một bên là chỗ người học muốn ngắt câu.
+ * "UI/UX", "and/or", "24/7", "https://…" không có khoảng trắng nên được giữ nguyên.
+ */
+const MANUAL_BREAK = /(?:^|\s)\/+(?=\s|$)|\/+(?=\s|$)|(?:^|\s)\/+/g;
+
+/**
+ * Tách đoạn văn thành từng câu bằng Intl.Segmenter (chạy được cả browser lẫn Node).
+ * Người học có thể tự ngắt câu dài bằng dấu "/": "I joined the team in 2021 / and led the redesign."
+ */
 export function splitSentences(passage: string): string[] {
   const normalized = passage.replace(/\s+/g, " ").trim();
   if (!normalized) return [];
 
   const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
   const sentences: string[] = [];
-  let pending = "";
-  for (const { segment } of segmenter.segment(normalized)) {
-    pending += segment;
-    if (ABBREVIATION.test(pending.trim())) continue;
-    sentences.push(pending.trim());
-    pending = "";
+  for (const chunk of normalized.split(MANUAL_BREAK)) {
+    let pending = "";
+    for (const { segment } of segmenter.segment(chunk.trim())) {
+      pending += segment;
+      if (ABBREVIATION.test(pending.trim())) continue;
+      sentences.push(pending.trim());
+      pending = "";
+    }
+    if (pending.trim()) sentences.push(pending.trim());
   }
-  if (pending.trim()) sentences.push(pending.trim());
 
   return sentences.filter((s) => /[A-Za-z0-9]/.test(s));
 }

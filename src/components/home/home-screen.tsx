@@ -35,7 +35,7 @@ function validate(passage: string, sentences: string[]): string | null {
   if (passage.length > PASSAGE_MAX_CHARS) return `Đoạn văn tối đa ${PASSAGE_MAX_CHARS} ký tự.`;
   if (sentences.length > PASSAGE_MAX_SENTENCES) return `Đoạn văn tối đa ${PASSAGE_MAX_SENTENCES} câu.`;
   if (sentences.some((s) => s.length > SENTENCE_MAX_CHARS)) {
-    return `Có câu dài hơn ${SENTENCE_MAX_CHARS} ký tự, hãy tách nhỏ câu đó ra nhé.`;
+    return `Có câu dài hơn ${SENTENCE_MAX_CHARS} ký tự, hãy thêm dấu / vào chỗ muốn ngắt nhé.`;
   }
   return null;
 }
