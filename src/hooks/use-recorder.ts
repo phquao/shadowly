@@ -5,8 +5,8 @@ import { MAX_RECORDING_MS } from "@/lib/config/practice";
 
 export type RecorderState = "idle" | "requesting" | "recording";
 
-/** Ghi âm bằng MediaRecorder, tự dừng sau MAX_RECORDING_MS. */
-export function useRecorder(onComplete: (recording: Blob) => void) {
+/** Ghi âm bằng MediaRecorder, tự dừng sau `maxMs` (mặc định MAX_RECORDING_MS). */
+export function useRecorder(onComplete: (recording: Blob) => void, maxMs = MAX_RECORDING_MS) {
   const [state, setState] = useState<RecorderState>("idle");
   const [error, setError] = useState<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -51,7 +51,7 @@ export function useRecorder(onComplete: (recording: Blob) => void) {
 
     const recorder = new MediaRecorder(stream);
     const chunks: Blob[] = [];
-    const timer = window.setTimeout(() => recorder.state === "recording" && recorder.stop(), MAX_RECORDING_MS);
+    const timer = window.setTimeout(() => recorder.state === "recording" && recorder.stop(), maxMs);
 
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) chunks.push(event.data);
@@ -69,7 +69,7 @@ export function useRecorder(onComplete: (recording: Blob) => void) {
     recorderRef.current = recorder;
     recorder.start();
     setState("recording");
-  }, []);
+  }, [maxMs]);
 
   return { state, error, start, stop };
 }

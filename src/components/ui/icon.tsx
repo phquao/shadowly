@@ -15,6 +15,19 @@ const PATHS = {
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
     </>
   ),
+  speaker: (
+    <>
+      <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5z" />
+      <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" />
+    </>
+  ),
+  turtle: (
+    <>
+      <path d="M4.5 15a6.5 6.5 0 0 1 13 0z" />
+      <path d="M17.5 13.2l1.4-1.4a1.9 1.9 0 1 1 1.6 3.2h-3" />
+      <path d="M7.5 15v3M14.5 15v3M4.5 15l-2 1" />
+    </>
+  ),
   stop: <rect x="7" y="7" width="10" height="10" rx="2" />,
   "chevron-left": <path d="M15 6l-6 6 6 6" />,
   "chevron-right": <path d="M9 6l6 6-6 6" />,

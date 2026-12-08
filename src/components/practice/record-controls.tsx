@@ -16,6 +16,10 @@ interface RecordControlsProps {
   onNext: () => void;
   canPrev: boolean;
   nextLabel: string;
+  /** Lời nhắc khi chưa ghi âm; mặc định là lời nhắc của luyện từng câu */
+  idleHint?: string;
+  /** Ẩn hai nút chuyển câu (màn luyện cả bài chỉ có một lượt đọc) */
+  hideNav?: boolean;
 }
 
 function RecordingTimer() {
@@ -26,7 +30,11 @@ function RecordingTimer() {
     return () => window.clearInterval(id);
   }, []);
   const seconds = Math.floor((now - startedAt) / 1000);
-  return <span className="tabular-nums">0:{String(seconds).padStart(2, "0")}</span>;
+  return (
+    <span className="tabular-nums">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
+  );
 }
 
 const HINT: Record<RecordPhase, string> = {
@@ -36,17 +44,27 @@ const HINT: Record<RecordPhase, string> = {
   assessing: "Đang chấm điểm…",
 };
 
-export function RecordControls({ phase, onStart, onStop, onPrev, onNext, canPrev, nextLabel }: RecordControlsProps) {
+export function RecordControls({
+  phase,
+  onStart,
+  onStop,
+  onPrev,
+  onNext,
+  canPrev,
+  nextLabel,
+  idleHint,
+  hideNav,
+}: RecordControlsProps) {
   const busy = phase !== "idle";
 
   return (
     <div className="flex flex-col items-center gap-3">
       <p aria-live="polite" className="flex items-center gap-2 text-sm text-ink-soft">
-        {HINT[phase]}
+        {phase === "idle" && idleHint ? idleHint : HINT[phase]}
         {phase === "recording" && <RecordingTimer />}
       </p>
       <div className="flex items-center justify-center gap-7">
-        <IconButton icon="chevron-left" label="Câu trước" shape="circle" size="md" onClick={onPrev} disabled={!canPrev || busy} className="size-12" />
+        {!hideNav && <IconButton icon="chevron-left" label="Câu trước" shape="circle" size="md" onClick={onPrev} disabled={!canPrev || busy} className="size-12" />}
 
         <button
           type="button"
@@ -66,7 +84,7 @@ export function RecordControls({ phase, onStart, onStop, onPrev, onNext, canPrev
           )}
         </button>
 
-        <IconButton icon="chevron-right" label={nextLabel} shape="circle" size="md" onClick={onNext} disabled={busy} className="size-12" />
+        {!hideNav && <IconButton icon="chevron-right" label={nextLabel} shape="circle" size="md" onClick={onNext} disabled={busy} className="size-12" />}
       </div>
     </div>
   );

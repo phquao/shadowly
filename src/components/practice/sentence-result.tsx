@@ -17,6 +17,7 @@ import type { YTPlayer } from "@/lib/youtube/player";
 interface SentenceResultProps {
   sentence: Sentence;
   progress: SentenceProgress;
+  voiceId: string;
   sampleUrl: string | null;
   sampleSegment?: AudioSegment | null;
   /** Bài YouTube: phát mẫu bằng trình phát YouTube của bài */
@@ -30,6 +31,7 @@ interface SentenceResultProps {
 export function SentenceResult({
   sentence,
   progress,
+  voiceId,
   sampleUrl,
   sampleSegment = null,
   ytPlayer = null,
@@ -75,7 +77,16 @@ export function SentenceResult({
         </div>
       </Card>
 
-      <WordScoreText key={result.assessedAt} sentence={sentence.text} result={result} />
+      <WordScoreText
+        key={result.assessedAt}
+        sentence={sentence.text}
+        result={result}
+        voiceId={voiceId}
+        onPlayWord={() => {
+          sample.pause();
+          mine.pause();
+        }}
+      />
 
       <div className="grid grid-cols-2 gap-2">
         {[

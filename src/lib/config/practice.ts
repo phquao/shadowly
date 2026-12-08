@@ -36,3 +36,12 @@ export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25] as const;
 
 export const MAX_RECORDING_MS = 30_000;
 export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
+
+/** Tốc độ của nút rùa khi nghe riêng một từ. */
+export const SLOW_WORD_RATE = 0.75;
+
+/** "Luyện đọc cả bài": đọc liền cả đoạn văn trong một lần ghi âm. */
+export const PASSAGE_PRACTICE_MAX_CHARS = 1000;
+export const PASSAGE_RECORDING_MS = 120_000;
+/** WAV 16 kHz mono 2 phút nặng khoảng 3,8 MB */
+export const PASSAGE_UPLOAD_BYTES = 4.5 * 1024 * 1024;

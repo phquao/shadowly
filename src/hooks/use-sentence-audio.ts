@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { AudioSegment } from "@/hooks/use-audio-player";
 import { prefetchTts, useTts } from "@/hooks/use-tts";
+import { sliceTtsAudio } from "@/lib/split/tts-split";
 import { audioStore } from "@/lib/storage/audio-store";
 import type { PracticeSession, Sentence, WordTiming } from "@/lib/types";
 
@@ -35,7 +36,7 @@ function loadUploadUrl(sessionId: string): Promise<string> {
   });
 }
 
-function useUploadedAudio(sessionId: string | null) {
+export function useUploadedAudio(sessionId: string | null) {
   const [state, setState] = useState<{ sessionId: string; url: string | null; error: string | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -70,17 +71,23 @@ export function useSentenceAudio(session: PracticeSession, index: number): Sente
   const sentence: Sentence = session.sentences[index];
   const source = session.audioSource ?? "tts";
   const isTts = source === "tts";
-  const tts = useTts(isTts ? sentence.text : undefined, session.voiceId);
+  // Câu đã ngắt dùng lại giọng đọc của câu gốc, không gọi Azure thêm lần nào.
+  const tts = useTts(isTts ? (sentence.tts?.text ?? sentence.text) : undefined, session.voiceId);
   const upload = useUploadedAudio(source === "upload" ? session.id : null);
 
-  const nextText = session.sentences[index + 1]?.text;
+  const nextSentence = session.sentences[index + 1];
+  const nextText = nextSentence?.tts?.text ?? nextSentence?.text;
   useEffect(() => {
     if (isTts) prefetchTts(nextText, session.voiceId);
   }, [isTts, nextText, session.voiceId]);
 
   if (isTts) {
     return {
-      audio: tts.audio ? { ...tts.audio, segment: null } : null,
+      audio: tts.audio
+        ? sentence.tts
+          ? { url: tts.audio.url, ...sliceTtsAudio(sentence.tts, tts.audio) }
+          : { ...tts.audio, segment: null }
+        : null,
       loading: tts.loading,
       error: tts.error,
       retry: tts.retry,

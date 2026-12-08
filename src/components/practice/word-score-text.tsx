@@ -3,12 +3,18 @@
 import clsx from "clsx";
 import { useState, type KeyboardEvent } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Icon } from "@/components/ui/icon";
+import { useWordAudio, WORD_SPEEDS } from "@/hooks/use-word-audio";
 import { alignWordScores, describeWordIssue, formatPhonemes, wordStatus, type WordStatus } from "@/lib/scoring/score";
 import type { AssessmentResult, WordScore } from "@/lib/types";
 
 interface WordScoreTextProps {
   sentence: string;
   result: AssessmentResult;
+  /** Giọng đọc của bài, dùng để phát riêng từ đang xem */
+  voiceId: string;
+  /** Gọi ngay trước khi phát từ, để dừng tiếng mẫu / bản ghi đang phát */
+  onPlayWord?: () => void;
 }
 
 const STATUS_CLASS: Record<WordStatus, string> = {
@@ -27,21 +33,32 @@ const DETAIL_TONE = {
   unknown: { box: "bg-canvas", title: "text-ink" },
 };
 
+const PLAY_TONE: Record<WordStatus, string> = {
+  wrong: "bg-peach-100 text-peach-800",
+  omitted: "bg-peach-100 text-peach-800",
+  unclear: "bg-butter-100 text-butter-800",
+  ok: "bg-surface text-mint-800",
+  unknown: "bg-surface text-ink",
+};
+
 function worstWord(result: AssessmentResult): WordScore | null {
   const candidates = result.words.filter((w) => w.errorType !== "Insertion" && wordStatus(w) !== "ok");
   return candidates.sort((a, b) => a.accuracy - b.accuracy)[0] ?? null;
 }
 
 /** Câu gốc tô màu theo điểm từng từ, bấm vào từ để xem chi tiết. */
-export function WordScoreText({ sentence, result }: WordScoreTextProps) {
+export function WordScoreText({ sentence, result, voiceId, onPlayWord }: WordScoreTextProps) {
   const tokens = alignWordScores(sentence, result);
   const [selected, setSelected] = useState<WordScore | null>(() => worstWord(result));
   const selectedStatus = selected ? wordStatus(selected) : null;
+  const { play: playWord, failedWord } = useWordAudio(voiceId, onPlayWord);
 
   const choose = (word: WordScore) => (event?: KeyboardEvent) => {
     if (event && event.key !== "Enter" && event.key !== " ") return;
     event?.preventDefault();
     setSelected(word);
+    // Bấm vào từ là nghe luôn ở tốc độ thường; nút loa và rùa bên dưới để nghe lại.
+    void playWord(word.word, 1);
   };
 
   return (
@@ -74,13 +91,39 @@ export function WordScoreText({ sentence, result }: WordScoreTextProps) {
       </p>
 
       {selected && selectedStatus && (
-        <div className={clsx("flex flex-col gap-1 rounded-[14px] px-3.5 py-3", DETAIL_TONE[selectedStatus].box)} aria-live="polite">
-          <span className={clsx("text-[13px] font-extrabold", DETAIL_TONE[selectedStatus].title)}>
-            {selected.word}
-            {formatPhonemes(selected, result.phonemeAlphabet) && ` · ${formatPhonemes(selected, result.phonemeAlphabet)}`} ·{" "}
-            {selected.accuracy} điểm
-          </span>
-          <span className="text-[13px] leading-snug text-ink-soft">{describeWordIssue(selected)}</span>
+        <div
+          className={clsx("flex items-center gap-3 rounded-[14px] px-3.5 py-3", DETAIL_TONE[selectedStatus].box)}
+          aria-live="polite"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className={clsx("text-[13px] font-extrabold", DETAIL_TONE[selectedStatus].title)}>
+              {selected.word}
+              {formatPhonemes(selected, result.phonemeAlphabet) && ` · ${formatPhonemes(selected, result.phonemeAlphabet)}`} ·{" "}
+              {selected.accuracy} điểm
+            </span>
+            <span className="text-[13px] leading-snug text-ink-soft">{describeWordIssue(selected)}</span>
+            {failedWord === selected.word && (
+              <span className="text-xs font-semibold text-peach-900">Chưa phát được từ này. Bấm lại để thử nhé.</span>
+            )}
+          </div>
+          <div className="flex shrink-0 gap-1.5">
+            {WORD_SPEEDS.map((speed) => (
+              <button
+                key={speed.rate}
+                type="button"
+                onClick={() => playWord(selected.word, speed.rate)}
+                aria-label={`${speed.label} từ ${selected.word}`}
+                title={speed.label}
+                className={clsx(
+                  "flex size-11 items-center justify-center rounded-xl",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender-600",
+                  PLAY_TONE[selectedStatus],
+                )}
+              >
+                <Icon name={speed.icon} size={18} strokeWidth={2.2} />
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -97,7 +140,7 @@ export function WordScoreText({ sentence, result }: WordScoreTextProps) {
           <span className="h-0.5 w-2.5 bg-ink-faint" />
           Bỏ sót
         </span>
-        <span className="text-ink-muted">· Bấm vào từ để xem chi tiết</span>
+        <span className="text-ink-muted">· Bấm vào từ để nghe và xem chi tiết</span>
       </div>
     </Card>
   );

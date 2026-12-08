@@ -1,7 +1,7 @@
 import { trimSilence, voicedMs } from "@/lib/audio/voice-activity";
 import type { AccentConfig } from "@/lib/config/accents";
 import { AppError } from "@/lib/server/errors";
-import { assessPronunciation } from "@/lib/server/azure-speech";
+import { assessPassagePronunciation, assessPronunciation } from "@/lib/server/azure-speech";
 import { reserveAssessment, wavSeconds } from "@/lib/server/azure-usage";
 import { hasOpenAIKey } from "@/lib/server/openai";
 import { assessWithOpenAI } from "@/lib/server/openai-assessment";
@@ -19,7 +19,15 @@ export function assessmentProvider(): AssessmentProvider {
 /** Dưới mức này coi như không có giọng nói (một từ ngắn đọc rõ đã khoảng 300 ms). */
 const MIN_VOICED_MS = 250;
 
-export async function assess(wav: Buffer, referenceText: string, accent: AccentConfig): Promise<AssessmentResult> {
+export type AssessMode = "sentence" | "passage";
+
+/** @param mode "passage": bản ghi đọc cả đoạn văn, dài tới 2 phút, chấm bằng nhận dạng liên tục của Azure. */
+export async function assess(
+  wav: Buffer,
+  referenceText: string,
+  accent: AccentConfig,
+  mode: AssessMode = "sentence",
+): Promise<AssessmentResult> {
   const voiced = voicedMs(wav);
   if (voiced !== null && voiced < MIN_VOICED_MS) {
     throw new AppError("Không nghe thấy giọng của bạn trong bản ghi. Kiểm tra mic rồi đọc to, rõ câu mẫu nhé.", 422);
@@ -38,5 +46,7 @@ export async function assess(wav: Buffer, referenceText: string, accent: AccentC
     }
     throw error;
   }
-  return assessPronunciation(speech, referenceText, accent);
+  return mode === "passage"
+    ? assessPassagePronunciation(speech, referenceText, accent)
+    : assessPronunciation(speech, referenceText, accent);
 }

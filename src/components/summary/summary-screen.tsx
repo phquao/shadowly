@@ -1,5 +1,6 @@
 "use client";
 
+import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -8,13 +9,14 @@ import { WeakWordsCard } from "@/components/summary/weak-words-card";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { CriteriaBar } from "@/components/ui/criteria-bar";
+import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { ScoreRing } from "@/components/ui/score-ring";
 import { Screen } from "@/components/ui/screen";
 import { Spinner } from "@/components/ui/spinner";
 import { requestFeedback } from "@/lib/api/client";
 import { getAccent } from "@/lib/config/accents";
-import { GOOD_SCORE_THRESHOLD, RETRY_THRESHOLD } from "@/lib/config/practice";
+import { GOOD_SCORE_THRESHOLD, PASSAGE_PRACTICE_MAX_CHARS, RETRY_THRESHOLD } from "@/lib/config/practice";
 import { scoreHeadline } from "@/lib/scoring/score";
 import { summarizeSession, type SessionSummary } from "@/lib/scoring/summary";
 import type { PracticeSession } from "@/lib/types";
@@ -105,12 +107,17 @@ function SummaryView({ session }: { session: PracticeSession }) {
     void fetchFeedback();
   }, [summary.attempted, session.feedback, markCompleted, fetchFeedback]);
 
-  function practiceWeakSentences() {
-    goTo(summary.weakSentenceIndexes[0]);
+  /** Luyện lại từng câu: bắt đầu từ câu yếu đầu tiên, không có câu yếu thì từ câu đầu. */
+  function practiceAgain() {
+    goTo(summary.weakSentenceIndexes[0] ?? 0);
     router.push("/practice");
   }
 
   const skipped = summary.total - summary.attempted;
+  const passageLength = session.sentences.reduce((sum, s) => sum + s.text.length + 1, -1);
+  const weakCount = summary.weakSentenceIndexes.length;
+  const canReadPassage = passageLength <= PASSAGE_PRACTICE_MAX_CHARS;
+  const passageBest = session.passageProgress?.best?.scores.pronunciation ?? null;
 
   return (
     <Screen className="gap-4">
@@ -130,11 +137,11 @@ function SummaryView({ session }: { session: PracticeSession }) {
         </Card>
       ) : (
         <>
-          <section className="flex flex-col items-center gap-3.5 rounded-[28px] bg-lavender-100 px-5 py-6" aria-label="Điểm tổng">
-            <ScoreRing score={summary.overall} size={148} thickness={15} caption="điểm tổng" fill="#5b4bc4" track="#d9d2ff" />
-            <div className="flex flex-col items-center gap-1 text-center">
+          <section className="flex items-center gap-4 rounded-[28px] bg-lavender-100 px-5 py-4" aria-label="Điểm tổng">
+            <ScoreRing score={summary.overall} size={96} thickness={10} caption="điểm tổng" fill="#5b4bc4" track="#d9d2ff" />
+            <div className="flex min-w-0 flex-col gap-1">
               <h2 className="text-xl font-extrabold">{scoreHeadline(summary.overall)}</h2>
-              <p className="text-[13px] text-ink-soft">
+              <p className="text-[13px] leading-snug text-ink-soft">
                 {summary.attempted}/{summary.total} câu · {getAccent(session.accent).label}
                 {skipped > 0 && ` · bỏ qua ${skipped} câu`}
               </p>
@@ -143,10 +150,13 @@ function SummaryView({ session }: { session: PracticeSession }) {
 
           <Card className="flex flex-col gap-3.5" aria-labelledby="criteria-title">
             <CardHeader id="criteria-title" title="4 tiêu chí" />
-            <CriteriaBar label="Chính xác" hint="Accuracy" score={summary.criteria.accuracy} color="#9d8ff2" />
-            <CriteriaBar label="Trôi chảy" hint="Fluency" score={summary.criteria.fluency} color="#8fd3b0" />
-            <CriteriaBar label="Đầy đủ" hint="Completeness" score={summary.criteria.completeness} color="#8fc1f2" />
-            <CriteriaBar label="Ngữ điệu" hint="Prosody" score={summary.criteria.prosody} color="#f7a88a" />
+            {/* Lưới 2×2: mỗi ô chỉ rộng nửa thẻ nên tên tiếng Anh của tiêu chí dùng cỡ chữ nhỏ. */}
+            <div className="grid grid-cols-2 gap-x-6 gap-y-3.5">
+              <CriteriaBar label="Chính xác" hint="Accuracy" dense score={summary.criteria.accuracy} color="#9d8ff2" />
+              <CriteriaBar label="Trôi chảy" hint="Fluency" dense score={summary.criteria.fluency} color="#8fd3b0" />
+              <CriteriaBar label="Đầy đủ" hint="Completeness" dense score={summary.criteria.completeness} color="#8fc1f2" />
+              <CriteriaBar label="Ngữ điệu" hint="Prosody" dense score={summary.criteria.prosody} color="#f7a88a" />
+            </div>
           </Card>
 
           <WeakWordsCard words={summary.weakWords} phonemes={summary.weakPhonemes} voiceId={session.voiceId} />
@@ -159,12 +169,30 @@ function SummaryView({ session }: { session: PracticeSession }) {
           />
 
           <div className="mt-auto flex flex-col gap-2 pt-2">
-            {summary.weakSentenceIndexes.length > 0 && (
-              <Button size="lg" block onClick={practiceWeakSentences}>
-                Luyện lại các câu dưới {RETRY_THRESHOLD} điểm ({summary.weakSentenceIndexes.length})
+            {/* Hàng trên: hai cách luyện tiếp bài này. Hàng dưới: sang bài khác. */}
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                size="lg"
+                variant="outline"
+                className={clsx("gap-1.5 px-2 whitespace-nowrap", !canReadPassage && "col-span-2")}
+                onClick={practiceAgain}
+                aria-label={
+                  weakCount > 0 ? `Luyện lại ${weakCount} câu dưới ${RETRY_THRESHOLD} điểm` : "Luyện lại từ câu đầu"
+                }
+              >
+                <Icon name="replay" size={16} strokeWidth={2.4} className="shrink-0" />
+                Luyện lại
+                {weakCount > 0 && <span className="font-semibold opacity-80">({weakCount})</span>}
               </Button>
-            )}
-            <Link href="/" className={buttonClasses({ size: "lg", variant: "outline", block: true })}>
+              {canReadPassage && (
+                <Link href="/practice/passage" className={buttonClasses({ size: "lg", variant: "outline", className: "gap-1.5 px-2 whitespace-nowrap" })}>
+                  <Icon name="mic" size={16} className="shrink-0" />
+                  Đọc cả bài
+                  {passageBest !== null && <span className="font-semibold opacity-80">· {passageBest}</span>}
+                </Link>
+              )}
+            </div>
+            <Link href="/" className={buttonClasses({ size: "lg", block: true })}>
               Bài luyện mới
             </Link>
           </div>

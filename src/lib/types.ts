@@ -17,6 +17,11 @@ export interface Sentence {
   endMs?: number;
   /** Thời điểm từng từ, tính từ đầu câu (offsetMs) và vị trí trong câu (textOffset) */
   words?: WordTiming[];
+  /**
+   * Chỉ có khi câu được ngắt ra từ một câu dài hơn của bài "Tạo giọng nói":
+   * câu gốc (để dùng lại giọng đọc đã tạo) và khoảng ký tự [start, end) của câu này trong câu gốc.
+   */
+  tts?: { text: string; start: number; end: number };
 }
 
 export type AudioSource = "tts" | "upload" | "youtube";
@@ -128,4 +133,6 @@ export interface PracticeSession {
   progress: Record<string, SentenceProgress>;
   currentIndex: number;
   feedback: SessionFeedback | null;
+  /** Điểm của "Luyện đọc cả bài" (đọc liền cả đoạn văn), lưu riêng với điểm từng câu */
+  passageProgress?: SentenceProgress;
 }

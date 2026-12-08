@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { AudioBar } from "@/components/practice/audio-bar";
 import { KaraokeSubtitle } from "@/components/practice/karaoke-subtitle";
 import { PassageOverview } from "@/components/practice/passage-overview";
@@ -18,7 +19,7 @@ import { useSentenceAudio, type SentenceAudioState } from "@/hooks/use-sentence-
 import { requestAssessment } from "@/lib/api/client";
 import { toWav16k } from "@/lib/audio/wav";
 import { findVoice, getAccent } from "@/lib/config/accents";
-import { PLAYBACK_RATES } from "@/lib/config/practice";
+import { MAX_SENTENCES, PASSAGE_RECORDING_MS, PLAYBACK_RATES } from "@/lib/config/practice";
 import type { AssessmentResult, PracticeSession, Sentence } from "@/lib/types";
 import type { YTPlayer } from "@/lib/youtube/player";
 import { usePracticeStore } from "@/store/practice-store";
@@ -49,6 +50,10 @@ function PracticeSessionView({ session }: { session: PracticeSession }) {
   const goTo = usePracticeStore((s) => s.goTo);
   const recordAttempt = usePracticeStore((s) => s.recordAttempt);
   const recordings = usePracticeStore((s) => s.recordings);
+  const splitSentence = usePracticeStore((s) => s.splitSentence);
+  const undoSplit = usePracticeStore((s) => s.undoSplit);
+  const splitUndo = usePracticeStore((s) => s.splitUndo);
+  const canSplit = (session.audioSource ?? "tts") === "tts" && session.sentences.length < MAX_SENTENCES;
 
   const index = session.currentIndex;
   const sentence = session.sentences[index];
@@ -108,6 +113,7 @@ function PracticeSessionView({ session }: { session: PracticeSession }) {
         <SentenceResult
           sentence={sentence}
           progress={progress}
+          voiceId={session.voiceId}
           sampleUrl={sample.audio?.url ?? null}
           sampleSegment={sample.audio?.segment ?? null}
           ytPlayer={ytPlayer}
@@ -141,6 +147,20 @@ function PracticeSessionView({ session }: { session: PracticeSession }) {
             nextLabel={nextLabel}
             bestScore={progress?.best?.scores.pronunciation ?? null}
             onShowResult={() => setResultFor(sentence.id)}
+            onSplit={canSplit ? (cut) => splitSentence(sentence.id, cut) : undefined}
+            splitNote={
+              splitUndo?.id === session.id ? (
+                <div
+                  role="status"
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-lavender-50 px-4 py-2.5 text-sm font-semibold text-lavender-800"
+                >
+                  <span>Đã ngắt câu {index + 1} thành 2 câu.</span>
+                  <Button variant="outline" size="sm" onClick={undoSplit}>
+                    Hoàn tác
+                  </Button>
+                </div>
+              ) : null
+            }
             onAssessed={(result, recording) => {
               recordAttempt(sentence.id, result, recording);
               setResultFor(sentence.id);
@@ -169,12 +189,18 @@ interface PracticeStageProps {
   nextLabel: string;
   bestScore: number | null;
   onShowResult: () => void;
+  onSplit?: (cut: number) => void;
+  /** Dòng báo vừa ngắt câu, kèm nút hoàn tác */
+  splitNote?: ReactNode;
+  /** "passage": luyện đọc cả bài — ghi âm dài hơn, chấm theo đoạn văn, không có nút chuyển câu */
+  mode?: "sentence" | "passage";
   onAssessed: (result: AssessmentResult, recording: Blob) => void;
 }
 
 /** Phần nghe – nói của một câu. Đặt key theo câu để audio và ghi âm reset khi đổi câu. */
-function PracticeStage(props: PracticeStageProps) {
+export function PracticeStage(props: PracticeStageProps) {
   const { session, sentence, sample, rate, bestScore } = props;
+  const passage = props.mode === "passage";
   const player = useSamplePlayer(sample.audio?.url ?? null, props.ytPlayer, rate, sample.audio?.segment ?? null);
   const [assessing, setAssessing] = useState(false);
   const [assessError, setAssessError] = useState<string | null>(null);
@@ -183,13 +209,13 @@ function PracticeStage(props: PracticeStageProps) {
     setAssessing(true);
     try {
       const wav = await toWav16k(recording);
-      const result = await requestAssessment(wav, sentence.text, session.accent);
+      const result = await requestAssessment(wav, sentence.text, session.accent, passage ? "passage" : "sentence");
       props.onAssessed(result, recording);
     } catch (error) {
       setAssessError(error instanceof Error ? error.message : "Không chấm được điểm. Thử lại nhé.");
       setAssessing(false);
     }
-  });
+  }, passage ? PASSAGE_RECORDING_MS : undefined);
 
   const phase: RecordPhase = assessing ? "assessing" : recorder.state;
 
@@ -210,7 +236,13 @@ function PracticeStage(props: PracticeStageProps) {
         active={player.playing || (player.currentMs > 0 && player.currentMs < player.durationMs)}
         hidden={props.subtitleHidden}
         onToggleHidden={props.onToggleSubtitle}
+        voiceId={session.voiceId}
+        onWordPlay={player.pause}
+        onSplit={phase === "idle" ? props.onSplit : undefined}
+        onSplitOpen={player.pause}
       />
+
+      {props.splitNote}
 
       <AudioBar
         loading={sample.loading || props.waitingForVideo}
@@ -232,7 +264,7 @@ function PracticeStage(props: PracticeStageProps) {
           onClick={props.onShowResult}
           className="self-center text-[13px] font-bold text-lavender-800 underline underline-offset-4"
         >
-          Điểm cao nhất câu này: {bestScore} · Xem kết quả
+          Điểm cao nhất {passage ? "cả bài" : "câu này"}: {bestScore} · Xem kết quả
         </button>
       )}
 
@@ -247,6 +279,8 @@ function PracticeStage(props: PracticeStageProps) {
           onPrev={props.onPrev}
           onNext={props.onNext}
           nextLabel={props.nextLabel}
+          hideNav={passage}
+          idleHint={passage ? "Nghe xong, bấm mic và đọc cả bài nhé" : undefined}
         />
       </BottomBar>
     </>

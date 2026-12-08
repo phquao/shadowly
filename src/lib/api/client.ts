@@ -18,15 +18,23 @@ export async function requestTts(text: string, voiceId: string): Promise<TtsResp
   return readJson<TtsResponse>(response);
 }
 
+/** Phiên âm Anh Mỹ của một từ; null khi từ điển không có từ đó. */
+export async function requestIpa(word: string): Promise<string | null> {
+  const response = await fetch(`/api/ipa?word=${encodeURIComponent(word)}`);
+  return (await readJson<{ ipa: string | null }>(response)).ipa;
+}
+
 export async function requestAssessment(
   wav: Blob,
   referenceText: string,
   accent: AccentId,
+  mode: "sentence" | "passage" = "sentence",
 ): Promise<AssessmentResult> {
   const form = new FormData();
   form.append("audio", wav, "recording.wav");
   form.append("referenceText", referenceText);
   form.append("accent", accent);
+  form.append("mode", mode);
   const response = await fetch("/api/assess", { method: "POST", body: form });
   return readJson<AssessmentResult>(response);
 }

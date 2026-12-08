@@ -1,12 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { useState } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/chip";
 import { Icon } from "@/components/ui/icon";
-import { Spinner } from "@/components/ui/spinner";
-import { loadTts } from "@/hooks/use-tts";
+import { useWordAudio, WORD_SPEEDS } from "@/hooks/use-word-audio";
 import type { WeakPhoneme, WeakWord } from "@/lib/scoring/summary";
 
 interface WeakWordsCardProps {
@@ -16,19 +14,7 @@ interface WeakWordsCardProps {
 }
 
 export function WeakWordsCard({ words, phonemes, voiceId }: WeakWordsCardProps) {
-  const [loadingWord, setLoadingWord] = useState<string | null>(null);
-
-  async function play(word: string) {
-    setLoadingWord(word);
-    try {
-      const audio = await loadTts(word, voiceId);
-      await new Audio(audio.url).play();
-    } catch {
-      // Không phát được thì bỏ qua, người dùng có thể bấm lại.
-    } finally {
-      setLoadingWord(null);
-    }
-  }
+  const { play } = useWordAudio(voiceId);
 
   return (
     <Card className="flex flex-col gap-3" aria-labelledby="weak-title">
@@ -54,17 +40,23 @@ export function WeakWordsCard({ words, phonemes, voiceId }: WeakWordsCardProps) 
                     {item.issue}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => play(item.word)}
-                  aria-label={`Nghe phát âm từ ${item.word}`}
-                  className={clsx(
-                    "flex size-10 shrink-0 items-center justify-center rounded-xl",
-                    severe ? "bg-peach-100 text-peach-800" : "bg-butter-100 text-butter-800",
-                  )}
-                >
-                  {loadingWord === item.word ? <Spinner className="size-4" /> : <Icon name="play" size={14} strokeWidth={2.4} />}
-                </button>
+                <div className="flex shrink-0 gap-1.5">
+                  {WORD_SPEEDS.map((speed) => (
+                    <button
+                      key={speed.rate}
+                      type="button"
+                      onClick={() => play(item.word, speed.rate)}
+                      aria-label={`${speed.label} từ ${item.word}`}
+                      title={speed.label}
+                      className={clsx(
+                        "flex size-10 items-center justify-center rounded-xl",
+                        severe ? "bg-peach-100 text-peach-800" : "bg-butter-100 text-butter-800",
+                      )}
+                    >
+                      <Icon name={speed.icon} size={18} strokeWidth={2.2} />
+                    </button>
+                  ))}
+                </div>
               </li>
             );
           })}
