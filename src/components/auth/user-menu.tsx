@@ -1,46 +1,42 @@
 import Image from "next/image";
 import { auth, signOut } from "@/auth";
+import { AvatarMenu } from "@/components/auth/avatar-menu";
 import { Icon } from "@/components/ui/icon";
 
-/** Avatar Google kèm nút đăng xuất. Đọc session lúc request nên phải đặt trong <Suspense>. */
+/** Avatar của người dùng; bấm vào mở menu có tên, email và nút đăng xuất. Đọc session lúc request nên phải đặt trong <Suspense>. */
 export async function UserMenu() {
   const session = await auth();
   const user = session?.user;
   if (!user) return null;
 
+  const avatar = user.image ? (
+    <Image src={user.image} alt="" width={36} height={36} className="size-9 rounded-full" />
+  ) : (
+    <span className="flex size-9 items-center justify-center rounded-full bg-lavender-200 text-sm font-extrabold text-lavender-800">
+      {(user.name ?? user.email ?? "?").charAt(0).toUpperCase()}
+    </span>
+  );
+
   return (
-    <form
-      className="flex items-center gap-2"
-      action={async () => {
-        "use server";
-        await signOut({ redirectTo: "/login" });
-      }}
-    >
-      {user.image ? (
-        <Image
-          src={user.image}
-          alt={user.name ?? "Ảnh đại diện"}
-          title={user.email ?? undefined}
-          width={36}
-          height={36}
-          className="size-9 rounded-full"
-        />
-      ) : (
-        <span
-          title={user.email ?? undefined}
-          className="flex size-9 items-center justify-center rounded-full bg-lavender-200 text-sm font-extrabold text-lavender-800"
-        >
-          {(user.name ?? user.email ?? "?").charAt(0).toUpperCase()}
-        </span>
-      )}
-      <button
-        type="submit"
-        aria-label="Đăng xuất"
-        title="Đăng xuất"
-        className="flex size-11 items-center justify-center rounded-[14px] bg-surface hover:bg-lavender-50"
+    <AvatarMenu trigger={avatar} label="Tài khoản">
+      <div className="flex min-w-0 flex-col px-1">
+        {user.name && <span className="truncate text-sm font-extrabold">{user.name}</span>}
+        {user.email && <span className="truncate text-xs text-ink-muted">{user.email}</span>}
+      </div>
+      <form
+        action={async () => {
+          "use server";
+          await signOut({ redirectTo: "/login" });
+        }}
       >
-        <Icon name="logout" />
-      </button>
-    </form>
+        <button
+          type="submit"
+          className="flex h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-bold text-ink hover:bg-lavender-50 focus-visible:outline-2 focus-visible:outline-lavender-600"
+        >
+          <Icon name="logout" size={18} />
+          Đăng xuất
+        </button>
+      </form>
+    </AvatarMenu>
   );
 }
