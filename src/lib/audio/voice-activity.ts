@@ -42,10 +42,8 @@ function readPcm(wav: Buffer): PcmInfo | null {
   return null;
 }
 
-/** Số ms có giọng nói; `null` nếu không đọc được WAV (khi đó bỏ qua kiểm tra). */
-export function voicedMs(wav: Buffer): number | null {
-  const pcm = readPcm(wav);
-  if (!pcm) return null;
+/** RMS từng khung 20 ms và ngưỡng "có tiếng" của bản ghi. */
+function analyse(wav: Buffer, pcm: PcmInfo): { rms: number[]; threshold: number; frameSamples: number; stride: number } {
   const stride = 2 * pcm.channels;
   const frameSamples = Math.max(1, Math.round((pcm.sampleRate * FRAME_MS) / 1000));
   const totalSamples = Math.floor(pcm.dataLength / stride);
@@ -59,10 +57,52 @@ export function voicedMs(wav: Buffer): number | null {
     }
     rms.push(Math.sqrt(sum / frameSamples));
   }
-  if (rms.length === 0) return 0;
+  const sorted = [...rms].sort((x, y) => x - y);
+  const noiseFloor = sorted[Math.floor(sorted.length * 0.2)] ?? 0;
+  return { rms, threshold: Math.max(MIN_RMS, noiseFloor * NOISE_FACTOR), frameSamples, stride };
+}
 
-  const sorted = [...rms].sort((a, b) => a - b);
-  const noiseFloor = sorted[Math.floor(sorted.length * 0.2)];
-  const threshold = Math.max(MIN_RMS, noiseFloor * NOISE_FACTOR);
+/** Số ms có giọng nói; `null` nếu không đọc được WAV (khi đó bỏ qua kiểm tra). */
+export function voicedMs(wav: Buffer): number | null {
+  const pcm = readPcm(wav);
+  if (!pcm) return null;
+  const { rms, threshold } = analyse(wav, pcm);
   return rms.filter((r) => r > threshold).length * FRAME_MS;
+}
+
+/**
+ * Cắt khoảng lặng ở đầu và cuối bản ghi, giữ lại `padMs` mỗi bên để không cụt âm đầu/cuối.
+ * Bản ghi ngắn hơn thì chấm nhanh hơn và tốn ít hạn mức hơn (Azure tính theo giây audio gửi lên).
+ * Không đọc được WAV hoặc không có gì để cắt thì trả lại nguyên bản.
+ */
+export function trimSilence(wav: Buffer, padMs = 300): Buffer {
+  const pcm = readPcm(wav);
+  if (!pcm) return wav;
+  const { rms, threshold, frameSamples, stride } = analyse(wav, pcm);
+  const first = rms.findIndex((r) => r > threshold);
+  if (first < 0) return wav;
+  let last = rms.length - 1;
+  while (last > first && rms[last] <= threshold) last--;
+
+  const padFrames = Math.ceil(padMs / FRAME_MS);
+  const from = Math.max(0, first - padFrames) * frameSamples * stride;
+  const to = Math.min(pcm.dataLength, (last + 1 + padFrames) * frameSamples * stride);
+  // Cắt được chưa tới 0,2 giây thì không đáng dựng lại file
+  if (pcm.dataLength - (to - from) < pcm.sampleRate * stride * 0.2) return wav;
+
+  const data = wav.subarray(pcm.dataOffset + from, pcm.dataOffset + to);
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0, "ascii");
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write("WAVEfmt ", 8, "ascii");
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(pcm.channels, 22);
+  header.writeUInt32LE(pcm.sampleRate, 24);
+  header.writeUInt32LE(pcm.sampleRate * stride, 28);
+  header.writeUInt16LE(stride, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36, "ascii");
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
 }

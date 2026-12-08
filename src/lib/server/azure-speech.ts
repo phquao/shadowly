@@ -128,6 +128,9 @@ export async function assessPronunciation(
 ): Promise<AssessmentResult> {
   const config = createSpeechConfig();
   config.speechRecognitionLanguage = accent.id;
+  // Mặc định SDK chỉ gửi nhanh 5 giây đầu rồi giảm tốc như đang thu trực tiếp; bản ghi đã có sẵn nên gửi hết một lần.
+  // (Tên thuộc tính viết thiếu chữ "e" đúng như trong SDK.)
+  config.setProperty("SPEECH-TransmitLengthBeforThrottleMs", "60000");
 
   const audioConfig = sdk.AudioConfig.fromWavFileInput(wav);
   const recognizer = new sdk.SpeechRecognizer(config, audioConfig);

@@ -1,4 +1,4 @@
-import { voicedMs } from "@/lib/audio/voice-activity";
+import { trimSilence, voicedMs } from "@/lib/audio/voice-activity";
 import type { AccentConfig } from "@/lib/config/accents";
 import { AppError } from "@/lib/server/errors";
 import { assessPronunciation } from "@/lib/server/azure-speech";
@@ -25,9 +25,11 @@ export async function assess(wav: Buffer, referenceText: string, accent: AccentC
     throw new AppError("Không nghe thấy giọng của bạn trong bản ghi. Kiểm tra mic rồi đọc to, rõ câu mẫu nhé.", 422);
   }
   if (assessmentProvider() === "openai") return assessWithOpenAI(wav, referenceText, accent);
-  // Azure: ghi nhận mức dùng và chặn khi chạm hạn mức tháng, để không phát sinh phí
+  // Azure tính theo giây audio và chấm lâu hơn khi bản ghi dài: bỏ khoảng lặng đầu/cuối trước khi gửi.
+  const speech = trimSilence(wav);
+  // Ghi nhận mức dùng và chặn khi chạm hạn mức tháng, để không phát sinh phí
   try {
-    await reserveAssessment(wavSeconds(wav));
+    await reserveAssessment(wavSeconds(speech));
   } catch (error) {
     // Hết hạn mức miễn phí của Azure trong tháng: chấm qua OpenAI/proxy như trước (chậm hơn) nếu có key,
     // không có thì báo lỗi hạn mức cho người dùng.
@@ -36,5 +38,5 @@ export async function assess(wav: Buffer, referenceText: string, accent: AccentC
     }
     throw error;
   }
-  return assessPronunciation(wav, referenceText, accent);
+  return assessPronunciation(speech, referenceText, accent);
 }
