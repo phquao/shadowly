@@ -2,6 +2,7 @@
  * Quản lý tài khoản (chỉ chủ app chạy trên máy mình):
  *   npm run user:create -- <username>     tạo tài khoản
  *   npm run user:password -- <username>   đặt lại mật khẩu (đăng xuất mọi máy)
+ *   npm run user:rename -- <cũ> <mới>     đổi tên đăng nhập (dữ liệu giữ nguyên)
  *   npm run user:list                     xem danh sách tài khoản
  * Mật khẩu được hỏi trong terminal (không hiện chữ), không truyền qua tham số lệnh.
  */
@@ -40,7 +41,7 @@ async function askNewPassword(): Promise<string> {
 }
 
 async function main() {
-  const [command, username] = process.argv.slice(2);
+  const [command, username, newName] = process.argv.slice(2);
   const now = new Date().toISOString();
 
   if (command === "list") {
@@ -80,7 +81,21 @@ async function main() {
     return;
   }
 
-  throw new Error("Lệnh: create <username> | password <username> | list");
+  if (command === "rename") {
+    if (!newName || !USERNAME.test(newName)) {
+      throw new Error("Tên mới 3–32 ký tự: chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang.");
+    }
+    const taken = await d1("SELECT 1 FROM users WHERE username = ?", [newName]);
+    if (taken.rows.length && newName.toLowerCase() !== username.toLowerCase()) {
+      throw new Error(`Đã có tài khoản "${newName}".`);
+    }
+    const { changes } = await d1("UPDATE users SET username = ?, updated_at = ? WHERE username = ?", [newName, now, username]);
+    if (!changes) throw new Error(`Không có tài khoản "${username}".`);
+    console.log(`Đã đổi "${username}" thành "${newName}". Lần sau đăng nhập bằng tên mới; dữ liệu giữ nguyên.`);
+    return;
+  }
+
+  throw new Error("Lệnh: create <username> | password <username> | rename <cũ> <mới> | list");
 }
 
 main().catch((error) => {

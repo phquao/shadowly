@@ -35,10 +35,13 @@ async function recordFailure(username: string, now: Date) {
   }
 }
 
-/** Phiên bản mật khẩu hiện tại của user; null khi user đã bị xoá. */
-export async function currentPasswordVersion(userId: string): Promise<number | null> {
-  const { rows } = await d1<{ password_version: number }>("SELECT password_version FROM users WHERE id = ?", [userId]);
-  return rows[0]?.password_version ?? null;
+/** Phiên bản mật khẩu và tên hiện tại của user; null khi user đã bị xoá. */
+async function currentUser(userId: string): Promise<{ password_version: number; username: string } | null> {
+  const { rows } = await d1<{ password_version: number; username: string }>(
+    "SELECT password_version, username FROM users WHERE id = ?",
+    [userId],
+  );
+  return rows[0] ?? null;
 }
 
 /**
@@ -96,11 +99,13 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       const due = trigger === "update" || now - Number(token.checkedAt ?? 0) > RECHECK_MS;
       if (!due) return token;
       try {
-        const version = await currentPasswordVersion(token.uid);
-        if (version === null) return null;
+        const current = await currentUser(token.uid);
+        if (current === null) return null;
         // Chính máy vừa đổi mật khẩu gọi update(): nhận phiên bản mới thay vì bị đăng xuất.
-        if (trigger === "update") token.pwv = version;
-        else if (version !== token.pwv) return null;
+        if (trigger === "update") token.pwv = current.password_version;
+        else if (current.password_version !== token.pwv) return null;
+        // Tên đăng nhập có thể đã đổi bằng `npm run user:rename`
+        token.name = current.username;
         token.checkedAt = now;
       } catch {
         // D1 tạm lỗi: không đăng xuất người dùng, lần sau kiểm tra lại.
