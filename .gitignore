@@ -48,3 +48,6 @@ next-env.d.ts
 /public/learn/
 /learn-app/dist/
 /learn-app/tests/__pycache__/
+
+# Chứng chỉ HTTPS tự ký của next dev --experimental-https
+/certificates

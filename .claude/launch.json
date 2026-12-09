@@ -4,8 +4,29 @@
     {
       "name": "next-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 3000
+    },
+    {
+      "name": "next-dev-lan",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--experimental-https",
+        "--experimental-https-key",
+        "certificates/lan-key.pem",
+        "--experimental-https-cert",
+        "certificates/lan.pem",
+        "-H",
+        "0.0.0.0"
+      ],
+      "port": 3000,
+      "url": "https://localhost:3000"
     }
   ]
 }
