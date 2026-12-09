@@ -28,6 +28,8 @@ const PATHS = {
       <path d="M7.5 15v3M14.5 15v3M4.5 15l-2 1" />
     </>
   ),
+  bookmark: <path d="M6.5 4h11v16.5L12 16.6l-5.5 3.9z" />,
+  trash: <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5" />,
   stop: <rect x="7" y="7" width="10" height="10" rx="2" />,
   "chevron-left": <path d="M15 6l-6 6 6 6" />,
   "chevron-right": <path d="M9 6l6 6-6 6" />,

@@ -238,6 +238,7 @@ export function PracticeStage(props: PracticeStageProps) {
         onToggleHidden={props.onToggleSubtitle}
         voiceId={session.voiceId}
         onWordPlay={player.pause}
+        compact={passage}
         onSplit={phase === "idle" ? props.onSplit : undefined}
         onSplitOpen={player.pause}
       />

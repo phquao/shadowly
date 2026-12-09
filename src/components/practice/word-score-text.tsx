@@ -4,8 +4,15 @@ import clsx from "clsx";
 import { useState, type KeyboardEvent } from "react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
+import { SaveWordButton } from "@/components/words/save-word-button";
 import { useWordAudio, WORD_SPEEDS } from "@/hooks/use-word-audio";
-import { alignWordScores, describeWordIssue, formatPhonemes, wordStatus, type WordStatus } from "@/lib/scoring/score";
+import {
+  alignWordScores,
+  describeWordIssue,
+  formatPhonemes,
+  wordStatus,
+  type WordStatus,
+} from "@/lib/scoring/score";
 import type { AssessmentResult, WordScore } from "@/lib/types";
 
 interface WordScoreTextProps {
@@ -21,7 +28,8 @@ const STATUS_CLASS: Record<WordStatus, string> = {
   ok: "text-mint-800",
   unknown: "",
   unclear: "rounded-lg bg-butter-100 px-1.5 py-0.5 text-butter-800",
-  wrong: "rounded-lg bg-peach-100 px-1.5 py-0.5 text-peach-900 underline decoration-wavy decoration-1 underline-offset-4",
+  wrong:
+    "rounded-lg bg-peach-100 px-1.5 py-0.5 text-peach-900 underline decoration-wavy decoration-1 underline-offset-4",
   omitted: "text-ink-faint line-through",
 };
 
@@ -42,14 +50,23 @@ const PLAY_TONE: Record<WordStatus, string> = {
 };
 
 function worstWord(result: AssessmentResult): WordScore | null {
-  const candidates = result.words.filter((w) => w.errorType !== "Insertion" && wordStatus(w) !== "ok");
+  const candidates = result.words.filter(
+    (w) => w.errorType !== "Insertion" && wordStatus(w) !== "ok",
+  );
   return candidates.sort((a, b) => a.accuracy - b.accuracy)[0] ?? null;
 }
 
 /** Câu gốc tô màu theo điểm từng từ, bấm vào từ để xem chi tiết. */
-export function WordScoreText({ sentence, result, voiceId, onPlayWord }: WordScoreTextProps) {
+export function WordScoreText({
+  sentence,
+  result,
+  voiceId,
+  onPlayWord,
+}: WordScoreTextProps) {
   const tokens = alignWordScores(sentence, result);
-  const [selected, setSelected] = useState<WordScore | null>(() => worstWord(result));
+  const [selected, setSelected] = useState<WordScore | null>(() =>
+    worstWord(result),
+  );
   const selectedStatus = selected ? wordStatus(selected) : null;
   const { play: playWord, failedWord } = useWordAudio(voiceId, onPlayWord);
 
@@ -66,7 +83,8 @@ export function WordScoreText({ sentence, result, voiceId, onPlayWord }: WordSco
       <CardHeader id="words-title" title="Từng từ" />
       <p className="text-xl leading-[1.75] font-bold" lang="en">
         {tokens.map((token, i) => {
-          if (!token.isWord || !token.score) return <span key={i}>{token.text}</span>;
+          if (!token.isWord || !token.score)
+            return <span key={i}>{token.text}</span>;
           const score = token.score;
           const status = wordStatus(score);
           return (
@@ -92,18 +110,31 @@ export function WordScoreText({ sentence, result, voiceId, onPlayWord }: WordSco
 
       {selected && selectedStatus && (
         <div
-          className={clsx("flex items-center gap-3 rounded-[14px] px-3.5 py-3", DETAIL_TONE[selectedStatus].box)}
+          className={clsx(
+            "flex items-center gap-3 rounded-[14px] px-3.5 py-3",
+            DETAIL_TONE[selectedStatus].box,
+          )}
           aria-live="polite"
         >
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className={clsx("text-[13px] font-extrabold", DETAIL_TONE[selectedStatus].title)}>
+            <span
+              className={clsx(
+                "text-[13px] font-extrabold",
+                DETAIL_TONE[selectedStatus].title,
+              )}
+            >
               {selected.word}
-              {formatPhonemes(selected, result.phonemeAlphabet) && ` · ${formatPhonemes(selected, result.phonemeAlphabet)}`} ·{" "}
-              {selected.accuracy} điểm
+              {formatPhonemes(selected, result.phonemeAlphabet) &&
+                ` · ${formatPhonemes(selected, result.phonemeAlphabet)}`}{" "}
+              · {selected.accuracy} điểm
             </span>
-            <span className="text-[13px] leading-snug text-ink-soft">{describeWordIssue(selected)}</span>
+            <span className="text-[13px] leading-snug text-ink-soft">
+              {describeWordIssue(selected)}
+            </span>
             {failedWord === selected.word && (
-              <span className="text-xs font-semibold text-peach-900">Chưa phát được từ này. Bấm lại để thử nhé.</span>
+              <span className="text-xs font-semibold text-peach-900">
+                Chưa phát được từ này. Bấm lại để thử nhé.
+              </span>
             )}
           </div>
           <div className="flex shrink-0 gap-1.5">
@@ -123,11 +154,20 @@ export function WordScoreText({ sentence, result, voiceId, onPlayWord }: WordSco
                 <Icon name={speed.icon} size={18} strokeWidth={2.2} />
               </button>
             ))}
+            <SaveWordButton
+              word={selected.word}
+              context={sentence}
+              voiceId={voiceId}
+              className={PLAY_TONE[selectedStatus]}
+            />
           </div>
         </div>
       )}
 
-      <div className="flex flex-wrap gap-3 text-xs text-ink-soft" aria-hidden="true">
+      <div
+        className="flex flex-wrap gap-3 text-xs text-ink-soft"
+        aria-hidden="true"
+      >
         <span className="flex items-center gap-1.5">
           <span className="size-2.5 rounded-[3px] bg-peach-300" />
           Sai
@@ -140,7 +180,9 @@ export function WordScoreText({ sentence, result, voiceId, onPlayWord }: WordSco
           <span className="h-0.5 w-2.5 bg-ink-faint" />
           Bỏ sót
         </span>
-        <span className="text-ink-muted">· Bấm vào từ để nghe và xem chi tiết</span>
+        <span className="text-ink-muted">
+          · Bấm vào từ để nghe và xem chi tiết
+        </span>
       </div>
     </Card>
   );

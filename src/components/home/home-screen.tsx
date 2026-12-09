@@ -5,7 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useMemo, useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { AccentPicker } from "@/components/home/accent-picker";
-import { AudioFilePicker, type PickedAudio } from "@/components/home/audio-file-picker";
+import {
+  AudioFilePicker,
+  type PickedAudio,
+} from "@/components/home/audio-file-picker";
 import { PassageInput } from "@/components/home/passage-input";
 import { SamplePassages } from "@/components/home/sample-passages";
 import { SourceToggle } from "@/components/home/source-toggle";
@@ -31,19 +34,28 @@ import { useUploadStore } from "@/store/upload-store";
 import { useYouTubeStore } from "@/store/youtube-store";
 
 function validate(passage: string, sentences: string[]): string | null {
-  if (sentences.length === 0) return "Hãy nhập một đoạn văn tiếng Anh trước nhé.";
-  if (passage.length > PASSAGE_MAX_CHARS) return `Đoạn văn tối đa ${PASSAGE_MAX_CHARS} ký tự.`;
-  if (sentences.length > PASSAGE_MAX_SENTENCES) return `Đoạn văn tối đa ${PASSAGE_MAX_SENTENCES} câu.`;
+  if (sentences.length === 0)
+    return "Hãy nhập một đoạn văn tiếng Anh trước nhé.";
+  if (passage.length > PASSAGE_MAX_CHARS)
+    return `Đoạn văn tối đa ${PASSAGE_MAX_CHARS} ký tự.`;
+  if (sentences.length > PASSAGE_MAX_SENTENCES)
+    return `Đoạn văn tối đa ${PASSAGE_MAX_SENTENCES} câu.`;
   if (sentences.some((s) => s.length > SENTENCE_MAX_CHARS)) {
     return `Có câu dài hơn ${SENTENCE_MAX_CHARS} ký tự, hãy thêm dấu / vào chỗ muốn ngắt nhé.`;
   }
   return null;
 }
 
-function validateUpload(audio: PickedAudio | null, transcript: string, sentences: string[]): string | null {
+function validateUpload(
+  audio: PickedAudio | null,
+  transcript: string,
+  sentences: string[],
+): string | null {
   if (!audio) return "Hãy chọn một file audio trước nhé.";
-  if (transcript.length > UPLOAD_TRANSCRIPT_MAX_CHARS) return `Văn bản tối đa ${UPLOAD_TRANSCRIPT_MAX_CHARS} ký tự.`;
-  if (sentences.length > UPLOAD_MAX_SENTENCES) return `Văn bản tối đa ${UPLOAD_MAX_SENTENCES} câu.`;
+  if (transcript.length > UPLOAD_TRANSCRIPT_MAX_CHARS)
+    return `Văn bản tối đa ${UPLOAD_TRANSCRIPT_MAX_CHARS} ký tự.`;
+  if (sentences.length > UPLOAD_MAX_SENTENCES)
+    return `Văn bản tối đa ${UPLOAD_MAX_SENTENCES} câu.`;
   return null;
 }
 
@@ -56,20 +68,27 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
 
   // Deep link từ web học (/learn): /?passage=...&accent=en-US điền sẵn đoạn văn.
   const searchParams = useSearchParams();
-  const linkedPassage = searchParams.get("passage")?.trim().slice(0, PASSAGE_MAX_CHARS) || null;
-  const linkedAccent = ACCENTS.find((a) => a.id === searchParams.get("accent"))?.id;
+  const linkedPassage =
+    searchParams.get("passage")?.trim().slice(0, PASSAGE_MAX_CHARS) || null;
+  const linkedAccent = ACCENTS.find(
+    (a) => a.id === searchParams.get("accent"),
+  )?.id;
   const initialAccent = linkedAccent ?? draft?.accent ?? ACCENTS[0].id;
 
   const hasYouTubeDraft = useYouTubeStore((s) => Boolean(s.draft));
   // "Tạo giọng nói" (Giọng AI) đứng đầu; khi SHOW_TTS_SOURCE tắt thì ẩn, riêng link từ web học (?passage=) vẫn mở bằng nguồn này.
   const sources: AudioSource[] =
-    SHOW_TTS_SOURCE || linkedPassage ? ["tts", "upload", "youtube"] : ["upload", "youtube"];
+    SHOW_TTS_SOURCE || linkedPassage
+      ? ["tts", "upload", "youtube"]
+      : ["upload", "youtube"];
   const [source, setSource] = useState<AudioSource>(() => {
     if (linkedPassage) return "tts";
     if (draft && !hasYouTubeDraft) return "upload";
     return SHOW_TTS_SOURCE && !hasYouTubeDraft ? "tts" : "youtube";
   });
-  const [passage, setPassage] = useState(linkedPassage ?? SAMPLE_PASSAGES[0].text);
+  const [passage, setPassage] = useState(
+    linkedPassage ?? SAMPLE_PASSAGES[0].text,
+  );
   const [accent, setAccent] = useState<AccentId>(initialAccent);
   const [voiceId, setVoiceId] = useState(getAccent(initialAccent).voices[0].id);
   const [audio, setAudio] = useState<PickedAudio | null>(draft?.audio ?? null);
@@ -77,7 +96,10 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
 
   const sentences = useMemo(() => splitSentences(passage), [passage]);
-  const transcriptSentences = useMemo(() => splitSentences(transcript), [transcript]);
+  const transcriptSentences = useMemo(
+    () => splitSentences(transcript),
+    [transcript],
+  );
   const accentConfig = getAccent(accent);
 
   function changeAccent(next: AccentId) {
@@ -91,7 +113,12 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
       setError(problem);
       return;
     }
-    await startSession({ audioSource: "tts", passage: passage.trim(), accent, voiceId });
+    await startSession({
+      audioSource: "tts",
+      passage: passage.trim(),
+      accent,
+      voiceId,
+    });
     router.push("/practice");
   }
 
@@ -120,6 +147,15 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
             <Icon name="sparkle" size={18} />
             Lộ trình học
           </a>
+          {/* Màn hẹp không đủ chỗ: vào "Từ đã lưu" qua menu avatar */}
+          <Link
+            href="/words"
+            aria-label="Từ đã lưu"
+            title="Từ đã lưu"
+            className="hidden size-11 sm:flex items-center justify-center rounded-[14px] bg-surface hover:bg-lavender-50"
+          >
+            <Icon name="bookmark" />
+          </Link>
           <Link
             href="/history"
             aria-label="Lịch sử luyện tập"
@@ -133,7 +169,9 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
       </header>
 
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-[26px] leading-tight font-extrabold">Hôm nay bạn muốn luyện đoạn nào?</h1>
+        <h1 className="text-[26px] leading-tight font-extrabold">
+          Hôm nay bạn muốn luyện đoạn nào?
+        </h1>
         <p className="text-sm text-ink-soft">
           {source === "tts"
             ? "Dán đoạn văn tiếng Anh, chọn giọng đọc và bắt đầu nói theo từng câu."
@@ -174,7 +212,11 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
 
           <div className="flex flex-col gap-2">
             <AccentPicker value={accent} onChange={changeAccent} />
-            <VoicePicker voices={accentConfig.voices} value={voiceId} onChange={setVoiceId} />
+            <VoicePicker
+              voices={accentConfig.voices}
+              value={voiceId}
+              onChange={setVoiceId}
+            />
           </div>
         </>
       ) : (
@@ -182,7 +224,8 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
           <AudioFilePicker
             value={audio}
             onChange={(next) => {
-              if (audio && audio.url !== draft?.audio.url) URL.revokeObjectURL(audio.url);
+              if (audio && audio.url !== draft?.audio.url)
+                URL.revokeObjectURL(audio.url);
               setAudio(next);
               clearError();
             }}
@@ -204,13 +247,24 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
               }}
             />
             <p className="flex items-start gap-2 rounded-[14px] bg-mint-100 px-3 py-2.5 text-xs leading-normal text-mint-800">
-              <Icon name="check" size={16} strokeWidth={2.4} className="mt-0.5 shrink-0" />
-              Có văn bản: cắt câu ngay lập tức theo khoảng lặng. Bỏ trống thì AI chạy trên máy bạn sẽ tự nhận dạng
-              (lâu hơn, lần đầu tải mô hình ~80 MB).
+              <Icon
+                name="check"
+                size={16}
+                strokeWidth={2.4}
+                className="mt-0.5 shrink-0"
+              />
+              Có văn bản: cắt câu ngay lập tức theo khoảng lặng. Bỏ trống thì AI
+              chạy trên máy bạn sẽ tự nhận dạng (lâu hơn, lần đầu tải mô hình
+              ~80 MB).
             </p>
           </div>
 
-          <AccentPicker value={accent} onChange={changeAccent} label="Accent để chấm điểm" compact />
+          <AccentPicker
+            value={accent}
+            onChange={changeAccent}
+            label="Accent để chấm điểm"
+            compact
+          />
         </>
       )}
 

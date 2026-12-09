@@ -8,7 +8,11 @@ import { SLOW_WORD_RATE } from "@/lib/config/practice";
 /** Hai nút nghe một từ: tốc độ thường (loa) và chậm (rùa). */
 export const WORD_SPEEDS = [
   { rate: 1, icon: "speaker", label: "Nghe cách đọc" },
-  { rate: SLOW_WORD_RATE, icon: "turtle", label: `Nghe chậm ×${SLOW_WORD_RATE}` },
+  {
+    rate: SLOW_WORD_RATE,
+    icon: "turtle",
+    label: `Nghe chậm ×${SLOW_WORD_RATE}`,
+  },
 ] as const;
 
 /**
@@ -23,12 +27,12 @@ export function useWordAudio(voiceId: string, onBeforePlay?: () => void) {
   useEffect(() => () => playerRef.current?.pause(), []);
 
   const play = useCallback(
-    async (word: string, rate = 1) => {
+    async (word: string, rate = 1, voice = voiceId) => {
       onBeforePlay?.();
       playerRef.current?.pause();
       setFailedWord(null);
       try {
-        const audio = await loadTts(word, voiceId);
+        const audio = await loadTts(word, voice);
         const player = new Audio(audio.url);
         player.playbackRate = rate;
         playerRef.current = player;
@@ -59,7 +63,10 @@ function loadIpa(word: string): Promise<string | null> {
 
 /** Phiên âm của một từ: undefined khi đang tra, null khi không có. */
 export function useIpa(word: string | null): string | null | undefined {
-  const [state, setState] = useState<{ word: string; ipa: string | null } | null>(null);
+  const [state, setState] = useState<{
+    word: string;
+    ipa: string | null;
+  } | null>(null);
 
   useEffect(() => {
     if (!word) return;
