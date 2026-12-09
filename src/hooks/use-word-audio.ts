@@ -21,6 +21,8 @@ export const WORD_SPEEDS = [
  */
 export function useWordAudio(voiceId: string, onBeforePlay?: () => void) {
   const playerRef = useRef<HTMLAudioElement | null>(null);
+  /** Lượt bấm mới nhất: audio tải xong muộn của lượt cũ thì bỏ, không phát chồng lên nhau. */
+  const requestRef = useRef(0);
   /** Từ vừa bấm nghe mà không phát được */
   const [failedWord, setFailedWord] = useState<string | null>(null);
 
@@ -31,14 +33,17 @@ export function useWordAudio(voiceId: string, onBeforePlay?: () => void) {
       onBeforePlay?.();
       playerRef.current?.pause();
       setFailedWord(null);
+      const request = ++requestRef.current;
       try {
         const audio = await loadTts(word, voice);
+        if (request !== requestRef.current) return;
+        playerRef.current?.pause();
         const player = new Audio(audio.url);
         player.playbackRate = rate;
         playerRef.current = player;
         await player.play();
       } catch {
-        setFailedWord(word);
+        if (request === requestRef.current) setFailedWord(word);
       }
     },
     [voiceId, onBeforePlay],
