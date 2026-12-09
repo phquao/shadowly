@@ -1,14 +1,6 @@
 import { WEAK_SCORE_THRESHOLD } from "@/lib/config/practice";
-import {
-  formatPhonemes,
-  weakestPhonemes,
-  wordStatus,
-} from "@/lib/scoring/score";
-import type {
-  AssessmentResult,
-  PracticeSession,
-  ScoreBreakdown,
-} from "@/lib/types";
+import { formatPhonemes, weakestPhonemes, wordStatus } from "@/lib/scoring/score";
+import type { AssessmentResult, PracticeSession, ScoreBreakdown } from "@/lib/types";
 
 export interface WeakWord {
   word: string;
@@ -39,44 +31,25 @@ export interface SessionSummary {
 }
 
 const average = (values: number[]) =>
-  values.length === 0
-    ? 0
-    : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+  values.length === 0 ? 0 : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
 
 export function bestResults(session: PracticeSession): AssessmentResult[] {
-  return session.sentences
-    .map((s) => session.progress[s.id]?.best)
-    .filter((r): r is AssessmentResult => Boolean(r));
+  return session.sentences.map((s) => session.progress[s.id]?.best).filter((r): r is AssessmentResult => Boolean(r));
 }
 
-export function summarizeSession(
-  session: PracticeSession,
-  retryThreshold: number,
-): SessionSummary {
-  const results = bestResults(session);
-  const prosodyScores = results
-    .map((r) => r.scores.prosody)
-    .filter((p): p is number => p !== null);
+type ScoredText = { text: string; result: AssessmentResult };
 
+/** Gom từ và âm hay sai từ các lần chấm (mỗi lần kèm câu hoặc đoạn văn đã đọc). */
+function collectWeak(pairs: ScoredText[]): Pick<SessionSummary, "weakWords" | "weakPhonemes"> {
   const weakWords = new Map<string, WeakWord>();
   const weakPhonemes = new Map<string, number>();
-
-  const pairs = session.sentences
-    .map((sentence) => ({
-      text: sentence.text,
-      result: session.progress[sentence.id]?.best,
-    }))
-    .filter((pair): pair is { text: string; result: AssessmentResult } =>
-      Boolean(pair.result),
-    );
 
   for (const { text, result } of pairs) {
     for (const word of result.words) {
       if (word.errorType === "Insertion") continue;
       const status = wordStatus(word);
       // Lấy mọi từ được tô màu ở màn kết quả từng câu: sai, bỏ sót và cả "chưa rõ".
-      if (status !== "wrong" && status !== "omitted" && status !== "unclear")
-        continue;
+      if (status !== "wrong" && status !== "omitted" && status !== "unclear") continue;
       const wrong = status !== "unclear";
 
       const key = word.word.toLowerCase();
@@ -113,11 +86,32 @@ export function summarizeSession(
       // Âm hay sai chỉ tính từ những từ sai thật sự.
       if (!wrong) continue;
       for (const p of word.phonemes) {
-        if (p.score < WEAK_SCORE_THRESHOLD)
-          weakPhonemes.set(p.phoneme, (weakPhonemes.get(p.phoneme) ?? 0) + 1);
+        if (p.score < WEAK_SCORE_THRESHOLD) weakPhonemes.set(p.phoneme, (weakPhonemes.get(p.phoneme) ?? 0) + 1);
       }
     }
   }
+
+  return {
+    // Đủ mọi từ, không cắt bớt: từ sai trước, rồi tới từ chưa rõ; trong mỗi nhóm, từ sai nhiều lần và điểm thấp lên trước.
+    weakWords: [...weakWords.values()].sort(
+      (a, b) => Number(b.wrong) - Number(a.wrong) || b.count - a.count || a.lowestScore - b.lowestScore,
+    ),
+    weakPhonemes: [...weakPhonemes.entries()]
+      .map(([phoneme, count]) => ({ phoneme, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 4),
+  };
+}
+
+export function summarizeSession(session: PracticeSession, retryThreshold: number): SessionSummary {
+  const results = bestResults(session);
+  const prosodyScores = results.map((r) => r.scores.prosody).filter((p): p is number => p !== null);
+  const pairs = session.sentences
+    .map((sentence) => ({
+      text: sentence.text,
+      result: session.progress[sentence.id]?.best,
+    }))
+    .filter((pair): pair is ScoredText => Boolean(pair.result));
 
   return {
     attempted: results.length,
@@ -130,20 +124,33 @@ export function summarizeSession(
       completeness: average(results.map((r) => r.scores.completeness)),
       prosody: prosodyScores.length > 0 ? average(prosodyScores) : null,
     },
-    // Đủ mọi từ, không cắt bớt: từ sai trước, rồi tới từ chưa rõ; trong mỗi nhóm, từ sai nhiều lần và điểm thấp lên trước.
-    weakWords: [...weakWords.values()].sort(
-      (a, b) =>
-        Number(b.wrong) - Number(a.wrong) ||
-        b.count - a.count ||
-        a.lowestScore - b.lowestScore,
-    ),
-    weakPhonemes: [...weakPhonemes.entries()]
-      .map(([phoneme, count]) => ({ phoneme, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 4),
+    ...collectWeak(pairs),
     weakSentenceIndexes: session.sentences
       .map((s, index) => ({ index, best: session.progress[s.id]?.best }))
       .filter(({ best }) => !best || best.scores.pronunciation < retryThreshold)
       .map(({ index }) => index),
+  };
+}
+
+export interface PassageSummary {
+  /** Số lần đã đọc cả bài */
+  attempts: number;
+  overall: number;
+  criteria: ScoreBreakdown;
+  weakWords: WeakWord[];
+  weakPhonemes: WeakPhoneme[];
+}
+
+/** Điểm "Luyện đọc cả bài" (lần đọc tốt nhất); null khi chưa đọc lần nào. */
+export function summarizePassage(session: PracticeSession): PassageSummary | null {
+  const progress = session.passageProgress;
+  const best = progress?.best;
+  if (!progress || !best) return null;
+  const text = session.sentences.map((s) => s.text).join(" ");
+  return {
+    attempts: progress.attempts,
+    overall: best.scores.pronunciation,
+    criteria: best.scores,
+    ...collectWeak([{ text, result: best }]),
   };
 }

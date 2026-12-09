@@ -18,7 +18,7 @@ import { requestFeedback } from "@/lib/api/client";
 import { getAccent } from "@/lib/config/accents";
 import { GOOD_SCORE_THRESHOLD, PASSAGE_PRACTICE_MAX_CHARS, RETRY_THRESHOLD } from "@/lib/config/practice";
 import { scoreHeadline } from "@/lib/scoring/score";
-import { summarizeSession, type SessionSummary } from "@/lib/scoring/summary";
+import { summarizePassage, summarizeSession, type SessionSummary } from "@/lib/scoring/summary";
 import type { PracticeSession } from "@/lib/types";
 import { usePracticeStore } from "@/store/practice-store";
 
@@ -67,7 +67,14 @@ function buildFeedbackRequest(session: PracticeSession, summary: SessionSummary)
             .map((w) => ({
               word: w.word,
               issue: `${w.errorType}, ${w.accuracy} điểm${
-                w.phonemes.length ? `, âm yếu: ${w.phonemes.filter((p) => p.score < 60).map((p) => p.phoneme).join(" ") || "không"}` : ""
+                w.phonemes.length
+                  ? `, âm yếu: ${
+                      w.phonemes
+                        .filter((p) => p.score < 60)
+                        .map((p) => p.phoneme)
+                        .join(" ") || "không"
+                    }`
+                  : ""
               }`,
             })),
         },
@@ -83,6 +90,9 @@ function SummaryView({ session }: { session: PracticeSession }) {
   const markCompleted = usePracticeStore((s) => s.markCompleted);
 
   const summary = useMemo(() => summarizeSession(session, RETRY_THRESHOLD), [session]);
+  const passage = useMemo(() => summarizePassage(session), [session]);
+  /** Phần đang xem ở khối điểm, tiêu chí và từ sai */
+  const [view, setView] = useState<"sentences" | "passage">("sentences");
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
   const requestedRef = useRef(false);
@@ -117,7 +127,10 @@ function SummaryView({ session }: { session: PracticeSession }) {
   const passageLength = session.sentences.reduce((sum, s) => sum + s.text.length + 1, -1);
   const weakCount = summary.weakSentenceIndexes.length;
   const canReadPassage = passageLength <= PASSAGE_PRACTICE_MAX_CHARS;
-  const passageBest = session.passageProgress?.best?.scores.pronunciation ?? null;
+  const passageBest = passage?.overall ?? null;
+  // Bài quá dài để đọc cả bài và cũng chưa có điểm cả bài: không cần nút chuyển.
+  const showViews = canReadPassage || passage !== null;
+  const current = view === "passage" ? passage : summary;
 
   return (
     <Screen className="gap-4">
@@ -137,29 +150,109 @@ function SummaryView({ session }: { session: PracticeSession }) {
         </Card>
       ) : (
         <>
-          <section className="flex items-center gap-4 rounded-[28px] bg-lavender-100 px-5 py-4" aria-label="Điểm tổng">
-            <ScoreRing score={summary.overall} size={96} thickness={10} caption="điểm tổng" fill="#5b4bc4" track="#d9d2ff" />
-            <div className="flex min-w-0 flex-col gap-1">
-              <h2 className="text-xl font-extrabold">{scoreHeadline(summary.overall)}</h2>
-              <p className="text-[13px] leading-snug text-ink-soft">
-                {summary.attempted}/{summary.total} câu · {getAccent(session.accent).label}
-                {skipped > 0 && ` · bỏ qua ${skipped} câu`}
-              </p>
+          {showViews && (
+            <div role="tablist" aria-label="Xem điểm" className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1">
+              {(
+                [
+                  {
+                    id: "sentences",
+                    label: "Từng câu",
+                    score: summary.overall,
+                  },
+                  { id: "passage", label: "Cả bài", score: passageBest },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === tab.id}
+                  onClick={() => setView(tab.id)}
+                  className={clsx(
+                    "h-10 rounded-xl text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lavender-600",
+                    view === tab.id ? "bg-lavender-600 text-white" : "text-ink hover:bg-lavender-50",
+                  )}
+                >
+                  {tab.label} · {tab.score ?? "—"}
+                </button>
+              ))}
             </div>
-          </section>
+          )}
 
-          <Card className="flex flex-col gap-3.5" aria-labelledby="criteria-title">
-            <CardHeader id="criteria-title" title="4 tiêu chí" />
-            {/* Lưới 2×2: mỗi ô chỉ rộng nửa thẻ nên tên tiếng Anh của tiêu chí dùng cỡ chữ nhỏ. */}
-            <div className="grid grid-cols-2 gap-x-6 gap-y-3.5">
-              <CriteriaBar label="Chính xác" hint="Accuracy" dense score={summary.criteria.accuracy} color="#9d8ff2" />
-              <CriteriaBar label="Trôi chảy" hint="Fluency" dense score={summary.criteria.fluency} color="#8fd3b0" />
-              <CriteriaBar label="Đầy đủ" hint="Completeness" dense score={summary.criteria.completeness} color="#8fc1f2" />
-              <CriteriaBar label="Ngữ điệu" hint="Prosody" dense score={summary.criteria.prosody} color="#f7a88a" />
-            </div>
-          </Card>
+          {current ? (
+            <>
+              <section
+                className="flex items-center gap-4 rounded-[28px] bg-lavender-100 px-5 py-4"
+                aria-label="Điểm tổng"
+              >
+                <ScoreRing
+                  score={current.overall}
+                  size={96}
+                  thickness={10}
+                  caption="điểm tổng"
+                  fill="#5b4bc4"
+                  track="#d9d2ff"
+                />
+                <div className="flex min-w-0 flex-col gap-1">
+                  <h2 className="text-xl font-extrabold">{scoreHeadline(current.overall)}</h2>
+                  <p className="text-[13px] leading-snug text-ink-soft">
+                    {view === "passage" && passage
+                      ? `Đọc liền cả bài · ${passage.attempts} lần đọc · điểm lần tốt nhất`
+                      : `${summary.attempted}/${summary.total} câu · ${getAccent(session.accent).label}${
+                          skipped > 0 ? ` · bỏ qua ${skipped} câu` : ""
+                        }`}
+                  </p>
+                </div>
+              </section>
 
-          <WeakWordsCard words={summary.weakWords} phonemes={summary.weakPhonemes} voiceId={session.voiceId} />
+              <Card className="flex flex-col gap-3.5" aria-labelledby="criteria-title">
+                <CardHeader id="criteria-title" title="4 tiêu chí" />
+                {/* Lưới 2×2: mỗi ô chỉ rộng nửa thẻ nên tên tiếng Anh của tiêu chí dùng cỡ chữ nhỏ. */}
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3.5">
+                  <CriteriaBar
+                    label="Chính xác"
+                    hint="Accuracy"
+                    dense
+                    score={current.criteria.accuracy}
+                    color="#9d8ff2"
+                  />
+                  <CriteriaBar
+                    label="Trôi chảy"
+                    hint="Fluency"
+                    dense
+                    score={current.criteria.fluency}
+                    color="#8fd3b0"
+                  />
+                  <CriteriaBar
+                    label="Đầy đủ"
+                    hint="Completeness"
+                    dense
+                    score={current.criteria.completeness}
+                    color="#8fc1f2"
+                  />
+                  <CriteriaBar label="Ngữ điệu" hint="Prosody" dense score={current.criteria.prosody} color="#f7a88a" />
+                </div>
+              </Card>
+
+              <WeakWordsCard
+                key={view}
+                words={current.weakWords}
+                phonemes={current.weakPhonemes}
+                voiceId={session.voiceId}
+              />
+            </>
+          ) : (
+            <Card padding="lg" className="flex flex-col items-center gap-3 text-center">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-lavender-100 text-lavender-800">
+                <Icon name="mic" size={22} />
+              </span>
+              <h2 className="text-base font-extrabold">Chưa đọc cả bài</h2>
+              <p className="text-sm text-ink-soft">Đọc liền một lượt để xem bạn nối câu và giữ nhịp thế nào.</p>
+              <Link href="/practice/passage" className={buttonClasses({ size: "md" })}>
+                Đọc cả bài
+              </Link>
+            </Card>
+          )}
 
           <FeedbackCard
             feedback={session.feedback}
@@ -185,7 +278,14 @@ function SummaryView({ session }: { session: PracticeSession }) {
                 {weakCount > 0 && <span className="font-semibold opacity-80">({weakCount})</span>}
               </Button>
               {canReadPassage && (
-                <Link href="/practice/passage" className={buttonClasses({ size: "lg", variant: "outline", className: "gap-1.5 px-2 whitespace-nowrap" })}>
+                <Link
+                  href="/practice/passage"
+                  className={buttonClasses({
+                    size: "lg",
+                    variant: "outline",
+                    className: "gap-1.5 px-2 whitespace-nowrap",
+                  })}
+                >
                   <Icon name="mic" size={16} className="shrink-0" />
                   Đọc cả bài
                   {passageBest !== null && <span className="font-semibold opacity-80">· {passageBest}</span>}
