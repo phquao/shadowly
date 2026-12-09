@@ -1,7 +1,7 @@
-# Không upload lên Vercel
-.env.local
+# Không bao giờ tải lên Vercel
 .env*.local
-node_modules
+.env
+certificates
+.data
 .next
-learn-app/dist
-learn-app/tests
+node_modules

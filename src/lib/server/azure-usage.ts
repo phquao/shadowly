@@ -1,5 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { d1 } from "@/lib/server/cloudflare/d1";
 import { AppError } from "@/lib/server/errors";
 
 /**
@@ -10,9 +9,9 @@ import { AppError } from "@/lib/server/errors";
  *   AZURE_MONTHLY_STT_MINUTES (mặc định 270 phút = 4,5 giờ)
  *   AZURE_MONTHLY_TTS_CHARS   (mặc định 450.000 ký tự)
  *
- * Số liệu lưu ở .data/azure-usage.json (máy đang chạy server). Azure tính tiền theo giây audio gửi lên,
- * kể cả khi chấm lỗi, nên app ghi nhận TRƯỚC khi gọi Azure.
- * Lưu ý: trên Vercel ổ đĩa không giữ được dữ liệu, cần chuyển sang kho lưu trữ khác trước khi deploy.
+ * Số liệu lưu ở bảng azure_usage trong Cloudflare D1 (chạy được trên Vercel, nhiều máy chủ dùng chung).
+ * Azure tính tiền theo giây audio gửi lên, kể cả khi chấm lỗi, nên app ghi nhận TRƯỚC khi gọi Azure.
+ * Mỗi lần ghi nhận là một câu UPDATE có điều kiện, nên hai yêu cầu cùng lúc không vượt hạn mức được.
  */
 
 export interface MonthUsage {
@@ -26,10 +25,6 @@ export interface MonthUsage {
   blocked: number;
 }
 
-type UsageFile = { months: Record<string, MonthUsage> };
-
-const FILE = path.join(process.cwd(), ".data", "azure-usage.json");
-
 export const STT_LIMIT_SECONDS = (Number(process.env.AZURE_MONTHLY_STT_MINUTES) || 270) * 60;
 export const TTS_LIMIT_CHARS = Number(process.env.AZURE_MONTHLY_TTS_CHARS) || 450_000;
 
@@ -40,27 +35,20 @@ export function monthKey(date = new Date()): string {
   return date.toISOString().slice(0, 7);
 }
 
-async function load(): Promise<UsageFile> {
-  try {
-    return JSON.parse(await readFile(FILE, "utf8")) as UsageFile;
-  } catch {
-    return { months: {} };
-  }
-}
+type Column = "stt_seconds" | "tts_chars";
+type Counter = "stt_requests" | "tts_requests";
 
-async function save(data: UsageFile) {
-  await mkdir(path.dirname(FILE), { recursive: true });
-  const tmp = `${FILE}.tmp`;
-  await writeFile(tmp, JSON.stringify(data, null, 2));
-  await rename(tmp, FILE);
-}
-
-// Các yêu cầu chạy nối tiếp nhau khi đọc/ghi file để không ghi đè số liệu của nhau.
-let queue: Promise<unknown> = Promise.resolve();
-function serial<T>(task: () => Promise<T>): Promise<T> {
-  const next = queue.then(task, task);
-  queue = next.catch(() => undefined);
-  return next;
+/** Cộng `amount` vào `column` nếu không vượt `limit`; vượt thì đếm một lần bị chặn và trả về false. */
+async function reserve(column: Column, counter: Counter, amount: number, limit: number): Promise<boolean> {
+  const month = monthKey();
+  await d1("INSERT OR IGNORE INTO azure_usage (month) VALUES (?)", [month]);
+  const { changes } = await d1(
+    `UPDATE azure_usage SET ${column} = ${column} + ?, ${counter} = ${counter} + 1 WHERE month = ? AND ${column} + ? <= ?`,
+    [amount, month, amount, limit],
+  );
+  if (changes > 0) return true;
+  await d1("UPDATE azure_usage SET blocked = blocked + 1 WHERE month = ?", [month]);
+  return false;
 }
 
 function resetDay(): string {
@@ -79,50 +67,47 @@ export function wavSeconds(wav: Buffer): number {
 }
 
 /** Ghi nhận một lần chấm phát âm; vượt hạn mức tháng thì chặn (429), không gọi Azure. */
-export function reserveAssessment(seconds: number): Promise<void> {
+export async function reserveAssessment(seconds: number): Promise<void> {
   // Azure làm tròn theo giây
-  const billed = Math.ceil(seconds);
-  return serial(async () => {
-    const data = await load();
-    const key = monthKey();
-    const month = (data.months[key] ??= empty());
-    if (month.sttSeconds + billed > STT_LIMIT_SECONDS) {
-      month.blocked++;
-      await save(data);
-      throw new AppError(
-        `Đã dùng hết hạn mức chấm phát âm miễn phí của Azure tháng này (${Math.round(STT_LIMIT_SECONDS / 60)} phút). ` +
-          `App tạm dừng chấm để không phát sinh phí, sẽ mở lại từ ngày ${resetDay()}.`,
-        429,
-      );
-    }
-    month.sttSeconds += billed;
-    month.sttRequests++;
-    await save(data);
-  });
+  if (await reserve("stt_seconds", "stt_requests", Math.ceil(seconds), STT_LIMIT_SECONDS)) return;
+  throw new AppError(
+    `Đã dùng hết hạn mức chấm phát âm miễn phí của Azure tháng này (${Math.round(STT_LIMIT_SECONDS / 60)} phút). ` +
+      `App tạm dừng chấm để không phát sinh phí, sẽ mở lại từ ngày ${resetDay()}.`,
+    429,
+  );
 }
 
 /** Ghi nhận một lần đọc mẫu; vượt hạn mức tháng thì chặn (429), client tự dùng giọng của trình duyệt. */
-export function reserveSpeech(chars: number): Promise<void> {
-  return serial(async () => {
-    const data = await load();
-    const key = monthKey();
-    const month = (data.months[key] ??= empty());
-    if (month.ttsChars + chars > TTS_LIMIT_CHARS) {
-      month.blocked++;
-      await save(data);
-      throw new AppError(
-        `Đã dùng hết hạn mức giọng đọc miễn phí của Azure tháng này. App tạm dừng giọng Azure để không phát sinh phí, sẽ mở lại từ ngày ${resetDay()}.`,
-        429,
-      );
-    }
-    month.ttsChars += chars;
-    month.ttsRequests++;
-    await save(data);
-  });
+export async function reserveSpeech(chars: number): Promise<void> {
+  if (await reserve("tts_chars", "tts_requests", chars, TTS_LIMIT_CHARS)) return;
+  throw new AppError(
+    `Đã dùng hết hạn mức giọng đọc miễn phí của Azure tháng này. App tạm dừng giọng Azure để không phát sinh phí, sẽ mở lại từ ngày ${resetDay()}.`,
+    429,
+  );
 }
 
-export async function usageSummary(): Promise<{ month: string; usage: MonthUsage; limits: { sttSeconds: number; ttsChars: number } }> {
-  const data = await load();
+export async function usageSummary(): Promise<{
+  month: string;
+  usage: MonthUsage;
+  limits: { sttSeconds: number; ttsChars: number };
+}> {
   const month = monthKey();
-  return { month, usage: data.months[month] ?? empty(), limits: { sttSeconds: STT_LIMIT_SECONDS, ttsChars: TTS_LIMIT_CHARS } };
+  const { rows } = await d1<{
+    stt_seconds: number;
+    stt_requests: number;
+    tts_chars: number;
+    tts_requests: number;
+    blocked: number;
+  }>("SELECT stt_seconds, stt_requests, tts_chars, tts_requests, blocked FROM azure_usage WHERE month = ?", [month]);
+  const r = rows[0];
+  const usage = r
+    ? {
+        sttSeconds: r.stt_seconds,
+        sttRequests: r.stt_requests,
+        ttsChars: r.tts_chars,
+        ttsRequests: r.tts_requests,
+        blocked: r.blocked,
+      }
+    : empty();
+  return { month, usage, limits: { sttSeconds: STT_LIMIT_SECONDS, ttsChars: TTS_LIMIT_CHARS } };
 }
