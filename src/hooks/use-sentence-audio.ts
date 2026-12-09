@@ -23,13 +23,29 @@ export interface SentenceAudioState {
   retry: () => void;
 }
 
+/** File audio của bài: lấy trên máy, không có thì tải từ tài khoản (R2) rồi giữ lại trên máy. */
+async function loadUploadBlob(sessionId: string): Promise<Blob> {
+  const local = await audioStore.get(sessionId).catch(() => null);
+  if (local) return local;
+  const response = await fetch(`/api/data/audio/${sessionId}`, { credentials: "same-origin" });
+  if (response.status === 404) {
+    throw new Error("Không tìm thấy file audio của bài này trên máy hay trong tài khoản. Hãy tải file lên lại nhé.");
+  }
+  const body = (await response.json().catch(() => null)) as { url?: string; error?: string } | null;
+  if (!response.ok || !body?.url) throw new Error(body?.error ?? "Chưa tải được file audio từ tài khoản. Thử lại nhé.");
+  const file = await fetch(body.url);
+  if (!file.ok) throw new Error("Chưa tải được file audio từ tài khoản. Thử lại nhé.");
+  const blob = await file.blob();
+  void audioStore.save(sessionId, blob).catch(() => undefined);
+  return blob;
+}
+
 /** Object URL của file audio đã lưu trong IndexedDB, giữ lại để đổi câu không phải đọc lại. */
 let cachedUpload: { sessionId: string; url: string } | null = null;
 
 function loadUploadUrl(sessionId: string): Promise<string> {
   if (cachedUpload?.sessionId === sessionId) return Promise.resolve(cachedUpload.url);
-  return audioStore.get(sessionId).then((blob) => {
-    if (!blob) throw new Error("Không tìm thấy file audio của bài này trên trình duyệt. Hãy tải file lên lại nhé.");
+  return loadUploadBlob(sessionId).then((blob) => {
     if (cachedUpload) URL.revokeObjectURL(cachedUpload.url);
     cachedUpload = { sessionId, url: URL.createObjectURL(blob) };
     return cachedUpload.url;

@@ -31,6 +31,41 @@
     }
   };
 
+  /* ───────── Đồng bộ tiến độ với tài khoản Shadowly (Cloudflare D1) ───────── */
+  const progressOf = (st) => (st && typeof st === "object" ? ((st.activeDays || []).length + Object.keys(st.lessons || {}).length) : 0);
+  let syncTimer = null, syncing = false;
+  async function pushLearn() {
+    const updatedAt = E.store.updatedAt;
+    if (!E.backend.ok || !updatedAt || syncing) return;
+    syncing = true;
+    try {
+      await fetch("/api/data/docs/learn", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: E.store.state, updatedAt }) });
+    } catch (e) { /* mất mạng: lần sửa sau hoặc lần mở sau sẽ gửi lại */ }
+    finally { syncing = false; }
+  }
+  E.syncLearnSoon = () => { if (!E.backend.ok) return; clearTimeout(syncTimer); syncTimer = setTimeout(pushLearn, 3000); };
+  window.addEventListener("online", () => E.syncLearnSoon());
+  /** Lúc mở app: lấy bản trên tài khoản nếu mới hơn, không thì gửi bản trên máy lên. */
+  E.syncLearn = async function () {
+    if (!E.backend.ok) return;
+    try {
+      const r = await fetch("/api/data/docs/learn", { credentials: "same-origin" });
+      if (!r.ok) return;
+      const remote = await r.json();
+      const mine = E.store.updatedAt;
+      const local = E.store.state;
+      const takeRemote = remote && remote.updatedAt && remote.data && (mine
+        ? remote.updatedAt > mine
+        // Máy này chưa từng đồng bộ: giữ bản có nhiều tiến độ hơn.
+        : progressOf(remote.data) >= progressOf(local));
+      if (takeRemote) { E.store.replaceFromServer(remote.data, remote.updatedAt); E.applySettings && E.applySettings(); }
+      else if (progressOf(local) > 0 || mine) {
+        if (!mine) { try { localStorage.setItem("efpd:syncMeta", JSON.stringify({ updatedAt: new Date().toISOString() })); } catch (e) {} }
+        if (!remote.updatedAt || E.store.updatedAt > remote.updatedAt) await pushLearn();
+      }
+    } catch (e) { /* mất mạng: dùng bản trên máy */ }
+  };
+
   async function api(path, init) {
     const r = await fetch(path, { credentials: "same-origin", ...init });
     const body = await r.json().catch(() => null);

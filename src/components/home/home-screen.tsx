@@ -15,6 +15,8 @@ import { SourceToggle } from "@/components/home/source-toggle";
 import { VoicePicker } from "@/components/home/voice-picker";
 import { YouTubeSource } from "@/components/home/youtube-source";
 import { Button } from "@/components/ui/button";
+import { MigrationCard } from "@/components/sync/migration-card";
+import { SyncBanner } from "@/components/sync/sync-banner";
 import { Icon } from "@/components/ui/icon";
 import { BottomBar, ErrorNote, Screen } from "@/components/ui/screen";
 import { ACCENTS, getAccent } from "@/lib/config/accents";
@@ -167,6 +169,9 @@ export function HomeScreen({ userMenu }: { userMenu?: ReactNode }) {
           {userMenu}
         </div>
       </header>
+
+      <MigrationCard />
+      <SyncBanner />
 
       <div className="flex flex-col gap-1.5">
         <h1 className="text-[26px] leading-tight font-extrabold">

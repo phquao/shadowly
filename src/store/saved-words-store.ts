@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { create } from "zustand";
+import { DOC_EVENT, enqueue, ready, setDocMeta } from "@/lib/sync/engine";
 import { splitSentences } from "@/lib/text/sentences";
 
 export interface SavedWord {
@@ -62,6 +63,8 @@ function write(words: SavedWord[]) {
   } catch {
     // Hết chỗ hoặc trình duyệt chặn: danh sách vẫn đúng trong phiên này.
   }
+  setDocMeta("savedWords", new Date().toISOString());
+  enqueue({ kind: "doc", id: "savedWords" });
 }
 
 interface SavedWordsState {
@@ -81,10 +84,20 @@ export const useSavedWordsStore = create<SavedWordsState>((set, get) => {
   };
   const current = () => get().words ?? read();
 
+  if (typeof window !== "undefined") {
+    // Danh sách vừa được thay bằng bản từ tài khoản (máy khác sửa): đọc lại.
+    window.addEventListener(DOC_EVENT, (event) => {
+      if ((event as CustomEvent<{ key: string }>).detail?.key === "savedWords" && get().words !== null) set({ words: read() });
+    });
+  }
+
   return {
     words: null,
     load: () => {
-      if (get().words === null) set({ words: read() });
+      if (get().words !== null) return;
+      set({ words: read() });
+      // Kéo bản từ tài khoản về (nếu mới hơn, sự kiện ở trên sẽ cập nhật danh sách).
+      void ready();
     },
     save: (inputs) => {
       const now = new Date().toISOString();

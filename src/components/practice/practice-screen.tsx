@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AudioBar } from "@/components/practice/audio-bar";
 import { KaraokeSubtitle } from "@/components/practice/karaoke-subtitle";
+import { SyncBanner } from "@/components/sync/sync-banner";
 import { PassageOverview } from "@/components/practice/passage-overview";
 import { PracticeHeader } from "@/components/practice/practice-header";
 import { RecordControls, type RecordPhase } from "@/components/practice/record-controls";
@@ -99,6 +100,8 @@ function PracticeSessionView({ session }: { session: PracticeSession }) {
         backLabel={showResult ? "Quay lại luyện câu này" : "Về trang chủ"}
         onBack={() => (showResult ? setResultFor(null) : router.push("/"))}
       />
+
+      <SyncBanner />
 
       {youtube && (
         <YouTubeFrame

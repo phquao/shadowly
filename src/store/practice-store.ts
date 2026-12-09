@@ -5,6 +5,7 @@ import { practiceRepository } from "@/lib/repositories/practice-repository";
 import { MAX_SENTENCES } from "@/lib/config/practice";
 import { splitTtsSentence } from "@/lib/split/tts-split";
 import { toSentences } from "@/lib/text/sentences";
+import { enqueue } from "@/lib/sync/engine";
 import { audioStore } from "@/lib/storage/audio-store";
 import type {
   AccentId,
@@ -108,7 +109,10 @@ export const usePracticeStore = create<PracticeState>((set, get) => ({
         ? toSentences(input.passage)
         : input.sentences.map((s, index) => ({ ...s, id: `s${index + 1}` }));
 
-    if (input.audioSource === "upload") await audioStore.save(id, input.audio);
+    if (input.audioSource === "upload") {
+      await audioStore.save(id, input.audio);
+      enqueue({ kind: "audio", id });
+    }
 
     const session: PracticeSession = {
       id,

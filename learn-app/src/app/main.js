@@ -40,9 +40,9 @@
     const nav = document.querySelector(".nav");
     nav.appendChild(h("div", { class: "nav-sep" }));
     nav.appendChild(h("a", { href: "/", class: "nav-ext" }, h("span", { class: "nl" }, h("b", null, "Shadowly"), h("small", null, "Luyện đoạn tự do"))));
-    nav.appendChild(h("a", { href: "/api/auth/signout", class: "nav-ext" }, h("span", { class: "nl" }, h("b", null, "Sign out"), h("small", null, `Đăng xuất${E.backend.user.name ? " · " + E.backend.user.name : ""}`))));
+    nav.appendChild(h("a", { href: "/api/auth/signout", class: "nav-ext", onclick: () => { E.store.flush(); } }, h("span", { class: "nl" }, h("b", null, "Sign out"), h("small", null, `Đăng xuất${E.backend.user.name ? " · " + E.backend.user.name : ""}`))));
   }
   shell(); E.applySettings();
   window.addEventListener("hashchange", () => setTimeout(paintBadge));
-  E.detectBackend().finally(() => { backendNav(); E.start(); paintBadge(); });
+  E.detectBackend().then(() => E.syncLearn()).finally(() => { backendNav(); E.start(); paintBadge(); });
 })();

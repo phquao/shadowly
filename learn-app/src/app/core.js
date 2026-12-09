@@ -45,7 +45,7 @@
   E.text = { norm, words, diffWords, sameText, hasKey, splitSentences };
 
   /* ───────── Store ───────── */
-  const KEY = "efpd:state", SCHEMA = 2;
+  const KEY = "efpd:state", META_KEY = "efpd:syncMeta", SCHEMA = 2;
   const STEPS = ["vocab", "grammar", "shadow", "build", "speak", "review"];
   const REVIEW_STEPS = ["recall", "mock", "self"];
   function defaultState() {
@@ -70,10 +70,15 @@
   let state; let storageOk = true;
   try { state = migrate(JSON.parse(localStorage.getItem(KEY) || "null")); } catch (e) { storageOk = false; state = defaultState(); }
   let saveTimer = null;
+  /** Đánh dấu thời điểm sửa (để đồng bộ với tài khoản Shadowly: bản mới hơn thắng) và hẹn gửi lên. */
+  function touch() {
+    try { localStorage.setItem(META_KEY, JSON.stringify({ updatedAt: new Date().toISOString() })); } catch (e) {}
+    if (E.syncLearnSoon) E.syncLearnSoon();
+  }
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; }
+      try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; touch(); }
       catch (e) { storageOk = false; E.ui && E.ui.toast("Không lưu được tiến độ (trình duyệt chặn bộ nhớ). Hãy export dữ liệu thường xuyên.", "error"); }
     }, 150);
   }
@@ -116,9 +121,15 @@
       const data = JSON.parse(text);
       const s = data.state || data;
       if (!s || typeof s !== "object" || !("lessons" in s)) throw new Error("File không đúng định dạng dữ liệu của app.");
-      state = migrate(s); flush();
+      state = migrate(s); flush(); touch();
     },
-    reset() { state = defaultState(); flush(); },
+    reset() { state = defaultState(); flush(); touch(); },
+    /** Thay bằng bản từ tài khoản (máy khác). Không đánh dấu sửa, để khỏi gửi ngược lên. */
+    replaceFromServer(s, updatedAt) {
+      state = migrate(s); flush();
+      try { localStorage.setItem(META_KEY, JSON.stringify({ updatedAt })); } catch (e) {}
+    },
+    get updatedAt() { try { return (JSON.parse(localStorage.getItem(META_KEY) || "null") || {}).updatedAt || null; } catch (e) { return null; } },
   };
 
   /* ───────── SRS ───────── */
